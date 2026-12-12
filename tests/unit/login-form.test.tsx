@@ -15,8 +15,12 @@ describe("LoginForm", () => {
   it("inicia sesión y redirige al dashboard", async () => {
     mocks.signIn.mockResolvedValue({ ok: true });
     const { container } = render(<LoginForm />);
-    fireEvent.change(container.querySelector('input[name="email"]')!, { target: { value: "ana@example.com" } });
-    fireEvent.change(container.querySelector('input[name="password"]')!, { target: { value: "password-123" } });
+    fireEvent.change(container.querySelector('input[name="email"]')!, {
+      target: { value: "ana@example.com" },
+    });
+    fireEvent.change(container.querySelector('input[name="password"]')!, {
+      target: { value: "password-123" },
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Ingresar" }));
 
@@ -33,8 +37,12 @@ describe("LoginForm", () => {
   it("muestra un mensaje cuando signIn falla por red", async () => {
     mocks.signIn.mockRejectedValue(new Error("network"));
     const { container } = render(<LoginForm />);
-    fireEvent.change(container.querySelector('input[name="email"]')!, { target: { value: "ana@example.com" } });
-    fireEvent.change(container.querySelector('input[name="password"]')!, { target: { value: "password-123" } });
+    fireEvent.change(container.querySelector('input[name="email"]')!, {
+      target: { value: "ana@example.com" },
+    });
+    fireEvent.change(container.querySelector('input[name="password"]')!, {
+      target: { value: "password-123" },
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Ingresar" }));
 

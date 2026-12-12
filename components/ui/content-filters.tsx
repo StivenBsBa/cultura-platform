@@ -61,13 +61,15 @@ export function ContentFilters({
       method="get"
       sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 4 }}
     >
-      {Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number.isFinite(Number(radius)) && (
-        <>
-          <input type="hidden" name="lat" value={lat} />
-          <input type="hidden" name="lng" value={lng} />
-          <input type="hidden" name="radius" value={radius} />
-        </>
-      )}
+      {Number.isFinite(Number(lat)) &&
+        Number.isFinite(Number(lng)) &&
+        Number.isFinite(Number(radius)) && (
+          <>
+            <input type="hidden" name="lat" value={lat} />
+            <input type="hidden" name="lng" value={lng} />
+            <input type="hidden" name="radius" value={radius} />
+          </>
+        )}
 
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <SearchInput
@@ -97,7 +99,12 @@ export function ContentFilters({
         slotProps={{ paper: { sx: { width: { xs: "calc(100vw - 32px)", sm: 340 }, p: 2 } } }}
       >
         <Box sx={{ display: "grid", gap: 1.5 }}>
-          <Select name="category" inputProps={{ form: formId }} defaultValue={category ?? ""} aria-label="Categoría">
+          <Select
+            name="category"
+            inputProps={{ form: formId }}
+            defaultValue={category ?? ""}
+            aria-label="Categoría"
+          >
             <MenuItem value="">Todas las categorías</MenuItem>
             {categories.map((item) => (
               <MenuItem key={item.id} value={item.slug}>
@@ -111,12 +118,23 @@ export function ContentFilters({
               <Box component="span" sx={{ fontSize: "0.8rem", color: "text.secondary" }}>
                 {dateLabel}
               </Box>
-              <Input name="date" form={formId} type="date" defaultValue={date ?? ""} aria-label={dateLabel} />
+              <Input
+                name="date"
+                form={formId}
+                type="date"
+                defaultValue={date ?? ""}
+                aria-label={dateLabel}
+              />
             </Box>
           )}
 
           {includePeriod && (
-            <Select name="period" inputProps={{ form: formId }} defaultValue={period ?? ""} aria-label="Periodo">
+            <Select
+              name="period"
+              inputProps={{ form: formId }}
+              defaultValue={period ?? ""}
+              aria-label="Periodo"
+            >
               <MenuItem value="">Próximos</MenuItem>
               {periodOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>
@@ -128,7 +146,15 @@ export function ContentFilters({
 
           {includeFree && (
             <FormControlLabel
-              control={<Checkbox name="free" form={formId} value="true" defaultChecked={free} color="secondary" />}
+              control={
+                <Checkbox
+                  name="free"
+                  form={formId}
+                  value="true"
+                  defaultChecked={free}
+                  color="secondary"
+                />
+              }
               label="Gratis"
               sx={{ m: 0 }}
             />

@@ -143,9 +143,11 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
     scopes.find((item) => item.value === scope)?.label;
   return (
     <Box component="section">
-      <Button type="button" onClick={create}>
-        Nueva categoría
-      </Button>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
+        <Button type="button" onClick={create}>
+          Nueva categoría
+        </Button>
+      </Box>
       <Box
         sx={{
           display: "grid",
@@ -154,7 +156,7 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
             sm: "repeat(2, minmax(0, 1fr))",
             xl: "repeat(3, minmax(0, 1fr))",
           },
-          gap: 2.5,
+          gap: 2,
           mt: 2,
         }}
       >
@@ -264,9 +266,10 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
               }}
               onClick={(event) => event.stopPropagation()}
             >
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
-                {item._count.events + item._count.places} relacionados
-              </Typography>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                <Chip size="small" variant="outlined" label={`${item._count.events} eventos`} />
+                <Chip size="small" variant="outlined" label={`${item._count.places} lugares`} />
+              </Box>
               <Button
                 variant="ghost"
                 size="sm"

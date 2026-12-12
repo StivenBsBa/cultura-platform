@@ -42,7 +42,10 @@ export function PlaceCard({
         <Box
           component="img"
           src={place.coverMedia.url}
-          alt=""
+          alt={`Vista de ${place.name}`}
+          width={900}
+          height={600}
+          loading="lazy"
           sx={{ width: "100%", height: 148, objectFit: "cover" }}
         />
       )}
@@ -116,7 +119,9 @@ export function PlaceCard({
             }}
           >
             <MapPin size={16} aria-hidden="true" />
-            <Typography variant="body2">{place.address}</Typography>
+            <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+              {place.address}
+            </Typography>
           </Box>
         )}
         {place.categories && place.categories.length > 0 && (
@@ -152,7 +157,16 @@ export function PlaceCard({
         )}
       </Box>
       <Divider />
-      <Box sx={{ p: 1.5, display: "flex", justifyContent: "flex-end" }}>
+      <Box
+        sx={{
+          p: 1.5,
+          display: "flex",
+          justifyContent: "flex-end",
+          minHeight: 64,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
         {actions ?? (
           <Button
             component={NextLinkAdapter}

@@ -42,7 +42,11 @@ export const eventQuerySchema = paginationSchema
     city: z.string().max(80).optional(),
     startsFrom: z.coerce.date().optional(),
     startsTo: z.coerce.date().optional(),
-    period: z.enum(["today", "weekend", "next_7_days"]).optional(),
+    period: z.enum(["upcoming", "all", "past", "today", "weekend", "next_7_days"]).optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     free: z
       .enum(["true", "false"])
       .transform((value) => value === "true")

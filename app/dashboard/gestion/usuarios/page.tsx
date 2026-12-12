@@ -4,8 +4,8 @@ import { userRepository } from "@/lib/repositories/user.repository";
 import { UsersTable } from "@/components/admin/users-table";
 import { Box, Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
-import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/ui/search-input";
+import { UserSearch } from "@/components/admin/user-search";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
 const pageSize = 24;
 export default async function ManagedUsersPage({
@@ -27,39 +27,16 @@ export default async function ManagedUsersPage({
 
   return (
     <PageContainer component="main">
-      <Typography
-        component="h1"
-        variant="h3"
-        sx={{
-          fontFamily: "Georgia,serif",
-          fontSize: "clamp(2rem,4vw,3rem)",
-          fontWeight: 700,
-          mb: 1,
-        }}
-      >
-        Usuarios
-      </Typography>
-      <Typography component="p" color="text.secondary">
-        Selecciona una cuenta para revisar sus datos o cambiar su rol. Edita tu propio perfil en{" "}
-        <Link href="/dashboard">Mi cuenta</Link>.
-      </Typography>
-      <Box
-        component="form"
-        role="search"
-        action="/dashboard/gestion/usuarios"
-        sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5, my: 2 }}
-      >
-        <SearchInput
-          key={query}
-          name="q"
-          defaultValue={query}
-          maxLength={100}
-          placeholder="Nombre o correo"
-          aria-label="Buscar usuarios"
-        />
-        <Button type="submit">Buscar</Button>
-        {query && <Link href="/dashboard/gestion/usuarios">Limpiar búsqueda</Link>}
-      </Box>
+      <DashboardPageHeader
+        title="Usuarios"
+        description={
+          <>
+            Revisa cuentas y cambia roles cuando corresponda. Para editar tu cuenta, abre{" "}
+            <Link href="/dashboard/perfil">Mi perfil</Link>.
+          </>
+        }
+      />
+      <UserSearch initialQuery={query} />
       <Box
         component="nav"
         aria-label="Páginas de usuarios"
@@ -69,6 +46,10 @@ export default async function ManagedUsersPage({
           gap: 2,
           flexWrap: "wrap",
           mb: 2,
+          p: 1.5,
+          border: "1px solid #dde4df",
+          borderRadius: 1,
+          bgcolor: "background.paper",
           "& a": { fontWeight: 700, textDecoration: "underline", py: 1.5 },
         }}
       >

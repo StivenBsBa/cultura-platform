@@ -16,7 +16,7 @@ import { PlaceFormFields } from "@/components/admin/place-form-fields";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Input, Select, Textarea } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
-import { Alert, Box, Chip, MenuItem, Typography } from "@mui/material";
+import { Box, Chip, MenuItem, Typography } from "@mui/material";
 import { ActionGroup } from "@/components/ui/entity-card";
 import { Modal } from "@/components/ui/modal";
 type Props = {
@@ -301,21 +301,12 @@ function ContentEditor({
     const body =
       kind === "event"
         ? {
-<<<<<<< HEAD
             ...common,
             price: Number(form.get("price")),
             capacity: form.get("capacity") ? Number(form.get("capacity")) : undefined,
             placeId: form.get("placeId"),
             occurrences: datedOccurrences,
           }
-=======
-          ...common,
-          price: Number(form.get("price")),
-          capacity: form.get("capacity") ? Number(form.get("capacity")) : undefined,
-          placeId: form.get("placeId"),
-          occurrences,
-        }
->>>>>>> origin/master
         : common;
     try {
       const resource = kind === "event" ? "events" : "places";
@@ -379,7 +370,6 @@ function ContentEditor({
       component="form"
       key={editorKey}
       ref={formRef}
-<<<<<<< HEAD
       onChangeCapture={(event) => {
         const input = event.target;
         if (
@@ -392,12 +382,6 @@ function ContentEditor({
       aria-busy={loading || uploading}
       inert={loading}
       onSubmit={submit}
-=======
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit(new FormData(event.currentTarget));
-      }}
->>>>>>> origin/master
       sx={{
         width: "100%",
         mx: "auto",
@@ -425,24 +409,40 @@ function ContentEditor({
           </Typography>
         )
       )}
-      <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
-        Información básica
-      </Typography>
-      <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-        Nombre
-        <Input name="name" required minLength={3} maxLength={180} defaultValue={defaults?.name} />
+      <Box sx={{ pb: 1, borderBottom: "1px solid #edf0ed" }}>
+        <Typography component="h2" variant="h5" sx={{ fontWeight: 800 }}>
+          Información básica
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Define el nombre y la presentación principal del contenido.
+        </Typography>
       </Box>
-      <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-        Enlace (opcional)
-        <Input
-          name="slug"
-          maxLength={180}
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
-          minLength={2}
-          title="Usa letras minúsculas sin tildes, números y guiones."
-          placeholder="Se genera automáticamente"
-          defaultValue={defaults?.slug}
-        />
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" },
+          gap: 2,
+        }}
+      >
+        <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
+          Nombre
+          <Input name="name" required minLength={3} maxLength={180} defaultValue={defaults?.name} />
+        </Box>
+        <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
+          Enlace permanente (opcional)
+          <Input
+            name="slug"
+            maxLength={180}
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            minLength={2}
+            title="Usa letras minúsculas sin tildes, números y guiones."
+            placeholder="Se genera automáticamente"
+            defaultValue={defaults?.slug}
+          />
+          <Typography component="span" variant="caption" color="text.secondary">
+            Solo letras minúsculas, números y guiones.
+          </Typography>
+        </Box>
       </Box>
       <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
         Resumen
@@ -460,10 +460,8 @@ function ContentEditor({
           Mínimo 10 caracteres · {length}/300
         </Typography>
       </Box>
-      <Box sx={{ display: "grid", gap: 1 }}>
-        <Typography component="p" sx={{ m: 0, fontWeight: 600 }}>
-          Contenido enriquecido
-        </Typography>
+      <div>
+        <p className="field-label">Contenido enriquecido</p>
         <RichTextEditor
           key={editorKey}
           initialContent={defaults?.content}
@@ -474,12 +472,10 @@ function ContentEditor({
           }}
           onUploading={setEditorUploading}
         />
-      </Box>
+      </div>
       <input type="hidden" name="content" value={JSON.stringify(content)} readOnly />
-      <Box sx={{ display: "grid", gap: 1 }}>
-        <Typography component="p" sx={{ m: 0, fontWeight: 600 }}>
-          Imagen principal
-        </Typography>
+      <div>
+        <p className="field-label">Imagen principal</p>
         <ImageUploader
           key={uploaderKey}
           kind={kind === "event" ? "EVENT" : "PLACE"}
@@ -517,14 +513,10 @@ function ContentEditor({
             </Button>
           </ActionGroup>
         )}
-<<<<<<< HEAD
       </div>
       <Typography component="h2" variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
         {kind === "event" ? "Lugar y programación" : "Ubicación"}
       </Typography>
-=======
-      </Box>
->>>>>>> origin/master
       {kind === "event" ? (
         <EventFormFields
           places={places}
@@ -601,7 +593,6 @@ function ContentEditor({
           {initial?.status === "ARCHIVED" && <MenuItem value="ARCHIVED">Archivado</MenuItem>}
         </Select>
       </Box>
-<<<<<<< HEAD
       <Typography variant="body2" color="text.secondary">
         {status === "DRAFT"
           ? "El borrador no aparecerá en el catálogo. Completa los campos obligatorios para guardarlo."
@@ -671,25 +662,6 @@ function ContentEditor({
         >
           <Typography component="h3" variant="h5" sx={{ mb: 2, fontWeight: 700 }}>
             {String(preview.get("name") || "Sin título")}
-=======
-      {feedback && (
-        <Alert severity="error" role="alert">
-          {feedback}
-        </Alert>
-      )}
-      <ActionGroup>
-        <Button type="button" variant="outline" onClick={() => setPreviewOpen(true)}>
-          Vista previa
-        </Button>
-        <Button type="submit" loading={loading}>
-          {initial ? "Actualizar" : "Guardar"}
-        </Button>
-      </ActionGroup>
-      {previewOpen && (
-        <Modal title="Vista previa" onClose={() => setPreviewOpen(false)} size="lg">
-          <Typography component="h2" variant="h5" id="preview-title">
-            {document.querySelector<HTMLInputElement>('input[name="name"]')?.value || "Sin título"}
->>>>>>> origin/master
           </Typography>
           {coverUrl && (
             <Box

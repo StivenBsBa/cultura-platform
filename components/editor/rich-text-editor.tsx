@@ -66,8 +66,13 @@ export function RichTextEditor({
       editorInstance.chain().focus().unsetLink().run();
       return;
     }
-    const normalized = /^https?:\/\//i.test(href) || /^mailto:/i.test(href) ? href : `https://${href}`;
-    editorInstance.chain().focus().setLink({ href: normalized, target: "_blank", rel: "noreferrer" }).run();
+    const normalized =
+      /^https?:\/\//i.test(href) || /^mailto:/i.test(href) ? href : `https://${href}`;
+    editorInstance
+      .chain()
+      .focus()
+      .setLink({ href: normalized, target: "_blank", rel: "noreferrer" })
+      .run();
   }
 
   async function uploadImage(file: File) {
@@ -182,13 +187,7 @@ export function RichTextEditor({
         >
           H3
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          sx={toolbarButtonSx}
-          onClick={toggleLink}
-        >
+        <Button type="button" variant="outline" size="sm" sx={toolbarButtonSx} onClick={toggleLink}>
           Enlace
         </Button>
         <Button
@@ -258,7 +257,13 @@ export function RichTextEditor({
             boxShadow: "0 0 0 2px rgba(25, 118, 210, 0.12)",
           },
           "& .ProseMirror p": { my: 0.6 },
-          "& .ProseMirror img": { display: "block", maxWidth: "100%", height: "auto", borderRadius: 1.5, my: 1 },
+          "& .ProseMirror img": {
+            display: "block",
+            maxWidth: "100%",
+            height: "auto",
+            borderRadius: 1.5,
+            my: 1,
+          },
         }}
       >
         <EditorContent editor={editor} />

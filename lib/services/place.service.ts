@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/content-media-access";
 import { slugify } from "@/lib/utils/slug";
 import type { z } from "zod";
+import { searchVariants } from "@/lib/utils/search";
 import type {
   placeCreateSchema,
   placeQuerySchema,
@@ -30,7 +31,13 @@ export const placeService = {
       // Este service respalda únicamente listados públicos. Los estados internos
       // se consultan mediante repositorios en vistas protegidas.
       status: ContentStatus.PUBLISHED,
-      ...(query.search ? { name: { contains: query.search, mode: "insensitive" } } : {}),
+      ...(query.search
+        ? {
+            OR: searchVariants(query.search).map((term) => ({
+              name: { contains: term, mode: "insensitive" as const },
+            })),
+          }
+        : {}),
       ...(query.category ? { categories: { some: { category: { slug: query.category } } } } : {}),
       ...(query.city ? { city: { slug: query.city } } : {}),
       ...(query.cityId ? { cityId: query.cityId } : {}),

@@ -86,7 +86,14 @@ export function ContentTableActions({
     }
   }
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 0.75,
+        justifyContent: { xs: "flex-end", sm: "stretch" },
+      }}
+    >
       {actions.includes("EDIT") && (
         <Button
           component={Link}

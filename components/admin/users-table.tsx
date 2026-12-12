@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 import { UserProfileModal } from "@/components/profile/user-profile-modal";
-import { EntityCard, EntityGrid, StatusBadge } from "@/components/ui/entity-card";
+import { EntityCard } from "@/components/ui/entity-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useRouter } from "next/navigation";
-import { Avatar, Paper, Typography } from "@mui/material";
+import { Avatar, Box, Chip, Paper, Typography } from "@mui/material";
 type User = {
   id: string;
   name: string;
@@ -19,7 +19,18 @@ export function UsersTable({ initial }: { initial: User[] }) {
   const router = useRouter();
   return (
     <Paper component="section" sx={{ p: 2.5, borderRadius: 1.5, boxShadow: 1 }}>
-      <EntityGrid>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "repeat(2,minmax(0,1fr))",
+            lg: "repeat(3,minmax(220px,1fr))",
+            xl: "repeat(4,minmax(220px,1fr))",
+          },
+          gap: 2,
+        }}
+      >
         {users.map((user) => (
           <EntityCard
             key={user.id}
@@ -40,18 +51,33 @@ export function UsersTable({ initial }: { initial: User[] }) {
             >
               {user.name.slice(0, 1).toUpperCase()}
             </Avatar>
-            <Typography component="h3" variant="h6">
+            <Typography component="h3" variant="h6" sx={{ overflowWrap: "anywhere" }}>
               {user.name}
             </Typography>
-            <Typography className="entity-card-summary">{user.email}</Typography>
-            <StatusBadge>
-              {{
-                USER: "Usuario",
-                CREATOR: "Creador",
-                MODERATOR: "Moderador",
-                ADMIN: "Administrador",
-              }[user.role] ?? user.role}
-            </StatusBadge>
+            <Typography className="entity-card-summary" sx={{ overflowWrap: "anywhere" }}>
+              {user.email}
+            </Typography>
+            <Chip
+              size="small"
+              variant="outlined"
+              color={
+                user.role === "ADMIN"
+                  ? "error"
+                  : user.role === "MODERATOR"
+                    ? "warning"
+                    : user.role === "CREATOR"
+                      ? "secondary"
+                      : "default"
+              }
+              label={
+                {
+                  USER: "Usuario",
+                  CREATOR: "Creador",
+                  MODERATOR: "Moderador",
+                  ADMIN: "Administrador",
+                }[user.role] ?? user.role
+              }
+            />
             <Typography className="entity-card-meta">
               Registro:{" "}
               {new Intl.DateTimeFormat("es-CO", {
@@ -61,7 +87,7 @@ export function UsersTable({ initial }: { initial: User[] }) {
             </Typography>
           </EntityCard>
         ))}
-      </EntityGrid>
+      </Box>
       {users.length === 0 && (
         <EmptyState>No hay usuarios que coincidan con la búsqueda.</EmptyState>
       )}

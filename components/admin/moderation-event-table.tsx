@@ -11,7 +11,7 @@ import { DetailModal } from "@/components/ui/detail-modal";
 import { Input, Textarea } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ActionGroup, ContentCardGrid } from "@/components/ui/entity-card";
+import { ActionGroup, ContentCardGrid, ContentStatusChip } from "@/components/ui/entity-card";
 import type { ContentAction } from "@/lib/permissions";
 
 type EventRow = {
@@ -104,7 +104,13 @@ export function ModerationEventTable({ initial }: { initial: EventRow[] }) {
   if (!initial.length) return <EmptyState>No hay eventos pendientes.</EmptyState>;
   return (
     <>
-      <ContentCardGrid>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "repeat(2,minmax(0,1fr))" },
+          gap: 2,
+        }}
+      >
         {initial.map((event) => (
           <EventCard
             key={event.id}
@@ -130,12 +136,12 @@ export function ModerationEventTable({ initial }: { initial: EventRow[] }) {
                   });
                 }}
               >
-                Ver
+                Revisar propuesta
               </Button>
             }
           />
         ))}
-      </ContentCardGrid>
+      </Box>
       {selected && (
         <DetailModal
           title="Detalle del evento"
@@ -201,7 +207,11 @@ export function ModerationEventTable({ initial }: { initial: EventRow[] }) {
                     onChange={(event) => setDraft({ ...draft, price: event.target.value })}
                   />
                 ) : (
-                  `$${selected.price}`
+                  new Intl.NumberFormat("es-CO", {
+                    style: "currency",
+                    currency: "COP",
+                    minimumFractionDigits: 0,
+                  }).format(Number(selected.price))
                 )}
               </dd>
             </div>
@@ -226,7 +236,19 @@ export function ModerationEventTable({ initial }: { initial: EventRow[] }) {
             </div>
             <div>
               <dt>Estado</dt>
-              <dd>{selected.status}</dd>
+              <dd>
+                <ContentStatusChip status={selected.status} />
+              </dd>
+            </div>
+            <div>
+              <dt>Enviado</dt>
+              <dd>
+                {new Intl.DateTimeFormat("es-CO", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "America/Bogota",
+                }).format(new Date(selected.createdAt))}
+              </dd>
             </div>
           </Box>
           <Typography component="p" sx={{ m: 0, fontWeight: 600 }}>

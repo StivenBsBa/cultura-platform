@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <div id="contenido" tabIndex={-1}>
                 {children}
               </div>
-              <SiteFooter signedIn={Boolean(actor)} />
+              <SiteFooter signedIn={Boolean(actor)} role={actor?.role} />
             </AuthSessionProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>

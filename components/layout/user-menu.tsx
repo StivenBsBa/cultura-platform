@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Avatar, Box, Menu, MenuItem } from "@mui/material";
-import { LogOut, Heart, User, ChevronDown } from "lucide-react";
+import { Avatar, IconButton, Menu, MenuItem } from "@mui/material";
+import { LogOut, Heart, User, CalendarDays, MapPin } from "lucide-react";
 import { signOut } from "next-auth/react";
-import { Button } from "@/components/ui/button";
 
 export function UserMenu({
   user,
@@ -23,6 +22,7 @@ export function UserMenu({
     .slice(0, 2)
     .toUpperCase();
   const close = () => setAnchor(null);
+  const canManageContent = ["CREATOR", "MODERATOR", "ADMIN"].includes(user.role);
   const item = (href: string, icon: React.ReactNode, label: string) => (
     <MenuItem
       component={Link}
@@ -38,44 +38,29 @@ export function UserMenu({
 
   return (
     <>
-      <Button
-        variant="ghost"
+      <IconButton
         type="button"
-        aria-label={user.name}
+        aria-label={`Abrir menú de ${user.name}`}
         aria-controls={anchor ? "user-menu" : undefined}
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         onClick={(event) => setAnchor(event.currentTarget)}
         sx={{
-          gap: 1,
-          border: "1px solid #c8d5cf",
+          p: 0.5,
+          border: "2px solid #f8f4ea",
           bgcolor: "#fff",
-          color: "#183229",
           "&:hover": { bgcolor: "#f4f7f5" },
+          "&:focus-visible": { outline: "3px solid #ffad74", outlineOffset: 2 },
         }}
       >
         <Avatar
           src={user.image ?? undefined}
           alt=""
-          sx={{ width: 32, height: 32, bgcolor: "secondary.main" }}
+          sx={{ width: 36, height: 36, bgcolor: "secondary.main" }}
         >
           {initials}
         </Avatar>
-        <Box
-          sx={{
-            display: "grid",
-            maxWidth: 190,
-            "@media(max-width:600px)": { display: "none" },
-            "& > *": { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-            textAlign: "left",
-            lineHeight: 1.2,
-          }}
-        >
-          <strong>{user.name}</strong>
-          <Box component="small">{user.email}</Box>
-        </Box>
-        <ChevronDown size={16} />
-      </Button>
+      </IconButton>
       <Menu
         id="user-menu"
         anchorEl={anchor}
@@ -84,6 +69,10 @@ export function UserMenu({
         slotProps={{ paper: { sx: { minWidth: 230 } } }}
       >
         {item("/dashboard", <User size={16} />, "Mi cuenta")}
+        {canManageContent &&
+          item("/dashboard/gestion/eventos", <CalendarDays size={16} />, "Mis eventos")}
+        {canManageContent &&
+          item("/dashboard/gestion/lugares", <MapPin size={16} />, "Mis lugares")}
         {item("/dashboard/favoritos", <Heart size={16} />, "Favoritos")}
         <MenuItem
           sx={{ gap: 1 }}

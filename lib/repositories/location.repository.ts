@@ -1,11 +1,14 @@
 import { ContentStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/utils/slug";
+import { searchVariants } from "@/lib/utils/search";
 
 function searchByNameOrSlug(query: string) {
   const slug = slugify(query);
   return [
-    { name: { contains: query, mode: "insensitive" as const } },
+    ...searchVariants(query).map((term) => ({
+      name: { contains: term, mode: "insensitive" as const },
+    })),
     ...(slug ? [{ slug: { contains: slug } }] : []),
   ];
 }

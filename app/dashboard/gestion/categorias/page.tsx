@@ -3,6 +3,7 @@ import { categoryService } from "@/lib/services/category.service";
 import { CategoryManager } from "@/components/admin/category-manager";
 import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
 export default async function ManagedCategoriesPage() {
   await requireAdmin();
@@ -10,12 +11,10 @@ export default async function ManagedCategoriesPage() {
 
   return (
     <PageContainer component="main">
-      <Typography component="h1" variant="h3">
-        Categorías
-      </Typography>
-      <Typography component="p" color="text.secondary">
-        No se permite eliminar categorías con referencias.
-      </Typography>
+      <DashboardPageHeader
+        title="Categorías"
+        description="Organiza las temáticas de eventos y lugares. Las categorías con referencias no pueden eliminarse."
+      />
       <CategoryManager
         initial={categories.map((category) => ({
           ...category,

@@ -36,7 +36,11 @@ export function FormField({
     </Box>
   );
 }
-export function Input({ className, sx, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "color" | "size"> & { sx?: object }) {
+export function Input({
+  className,
+  sx,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "color" | "size"> & { sx?: object }) {
   return <OutlinedInput fullWidth size="small" className={className} sx={sx} {...props} />;
 }
 export function Textarea({ className, sx, rows, ...props }: TextareaProps) {
@@ -51,8 +55,14 @@ export function Textarea({ className, sx, rows, ...props }: TextareaProps) {
     />
   );
 }
-export function Select({ className, sx, ...props }: Omit<SelectProps<string>, "size"> & { className?: string; sx?: object }) {
-  return <MuiSelect fullWidth size="small" variant="outlined" className={className} sx={sx} {...props} />;
+export function Select({
+  className,
+  sx,
+  ...props
+}: Omit<SelectProps<string>, "size"> & { className?: string; sx?: object }) {
+  return (
+    <MuiSelect fullWidth size="small" variant="outlined" className={className} sx={sx} {...props} />
+  );
 }
 export function FieldError({ children }: { children: ReactNode }) {
   return (

@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { searchVariants } from "@/lib/utils/search";
 import { prisma } from "@/lib/db/prisma";
 
 const include = {
@@ -38,7 +39,14 @@ export const eventRepository = {
       Prisma.sql`e."status" = 'PUBLISHED'`,
       Prisma.sql`o."startsAt" >= ${input.from}`,
       ...(input.to ? [Prisma.sql`o."startsAt" <= ${input.to}`] : []),
-      ...(input.search ? [Prisma.sql`e."name" ILIKE ${`%${input.search}%`}`] : []),
+      ...(input.search
+        ? [
+            Prisma.sql`(${Prisma.join(
+              searchVariants(input.search).map((term) => Prisma.sql`e."name" ILIKE ${`%${term}%`}`),
+              " OR ",
+            )})`,
+          ]
+        : []),
       ...(input.city
         ? [
             Prisma.sql`EXISTS (SELECT 1 FROM "Place" p JOIN "City" c ON c.id = p."cityId" WHERE p.id = e."placeId" AND c.slug = ${input.city})`,

@@ -1,6 +1,7 @@
 import { Box, Paper, Typography } from "@mui/material";
+import type { ReactNode } from "react";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
-type SummaryCard = { label: string; value: number; href: string };
+type SummaryCard = { label: string; value: number; href: string; icon?: ReactNode };
 export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
   return (
     <Box
@@ -18,7 +19,9 @@ export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
           key={card.label}
           variant="outlined"
           sx={{
-            p: 2.5,
+            p: 2.25,
+            minHeight: 128,
+            borderRadius: 1.5,
             gridTemplateColumns: "1fr auto",
             alignItems: "center",
             display: "grid",
@@ -28,7 +31,26 @@ export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
             "&:hover": { borderColor: "primary.main", boxShadow: 1 },
           }}
         >
-          <Typography sx={{ fontWeight: 700 }}>{card.label}</Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+            {card.icon && (
+              <Box
+                aria-hidden="true"
+                sx={{
+                  width: 36,
+                  height: 36,
+                  display: "grid",
+                  placeItems: "center",
+                  flex: "0 0 36px",
+                  borderRadius: 1,
+                  bgcolor: "#edf4ef",
+                  color: "secondary.main",
+                }}
+              >
+                {card.icon}
+              </Box>
+            )}
+            <Typography sx={{ fontWeight: 750 }}>{card.label}</Typography>
+          </Box>
           <Typography
             component="strong"
             variant="h4"

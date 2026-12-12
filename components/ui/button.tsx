@@ -19,7 +19,8 @@ export function Button({
   children,
   ...props
 }: Props) {
-  const color: "primary" | "secondary" | "error" = variant === "destructive" ? "error" : variant === "secondary" ? "secondary" : "primary";
+  const color: "primary" | "secondary" | "error" =
+    variant === "destructive" ? "error" : variant === "secondary" ? "secondary" : "primary";
   return (
     <MuiButton
       className={className}

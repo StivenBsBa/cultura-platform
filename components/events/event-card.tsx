@@ -33,7 +33,7 @@ export function EventCard({
           ? { xs: "1fr", md: "180px minmax(0, 1fr) 200px" }
           : { xs: "1fr", sm: "minmax(0, 1fr) 210px" },
         overflow: "hidden",
-        borderRadius: 1,
+        borderRadius: 1.5,
         borderColor: "#d9e1dc",
         transition: "border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
         "&:hover": { borderColor: "secondary.main", boxShadow: 2, transform: "translateY(-2px)" },
@@ -43,7 +43,10 @@ export function EventCard({
         <Box
           component="img"
           src={event.coverMedia.url}
-          alt=""
+          alt={`Portada de ${event.name}`}
+          width={900}
+          height={600}
+          loading="lazy"
           sx={{
             width: "100%",
             height: { xs: 210, md: "100%" },

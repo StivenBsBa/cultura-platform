@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ActionGroup } from "@/components/ui/entity-card";
 import { Box, Dialog, DialogContent, DialogTitle, Typography } from "@mui/material";
@@ -56,6 +57,7 @@ export function ImageUploader({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cropTitleId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   useEffect(
     () => () => {
       if (cropSrc) URL.revokeObjectURL(cropSrc);
@@ -70,6 +72,42 @@ export function ImageUploader({
     [source, zoom, offsetX, offsetY, size],
   );
   const limits = source ? cropGeometry(source, zoom, size) : { x: 0, y: 0 };
+
+  function clampOffset(value: number, limit: number) {
+    return Math.min(limit, Math.max(-limit, value));
+  }
+
+  function startDrag(event: ReactPointerEvent<HTMLCanvasElement>) {
+    dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLCanvasElement>) {
+    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = (event.clientX - dragRef.current.x) * (size.width / rect.width);
+    const dy = (event.clientY - dragRef.current.y) * (size.height / rect.height);
+    dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    setOffsetX((value) => clampOffset(value + dx, limits.x));
+    setOffsetY((value) => clampOffset(value + dy, limits.y));
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLCanvasElement>) {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+  }
+
+  function adjustZoom(nextZoom: number) {
+    const normalized = Math.min(3, Math.max(1, nextZoom));
+    const nextLimits = source ? cropGeometry(source, normalized, size) : { x: 0, y: 0 };
+    setZoom(normalized);
+    setOffsetX((value) => clampOffset(value, nextLimits.x));
+    setOffsetY((value) => clampOffset(value, nextLimits.y));
+  }
+
+  function wheelZoom(event: ReactWheelEvent<HTMLCanvasElement>) {
+    event.preventDefault();
+    adjustZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08));
+  }
   async function upload(file: File) {
     setUploading(true);
     onUploading?.(true);
@@ -213,12 +251,11 @@ export function ImageUploader({
             {kind === "USER" ? "Ajustar avatar" : "Ajustar portada"}
           </DialogTitle>
           <DialogContent sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 2 }}>
-            {cover && (
-              <Typography variant="body2">
-                El recorte se adapta a las tarjetas del catálogo (2:1). También puedes conservar el
-                archivo original.
-              </Typography>
-            )}
+            <Typography variant="body2" color="text.secondary">
+              {cover
+                ? "Arrastra la imagen dentro del recuadro 2:1. El resultado quedará listo para las tarjetas del catálogo."
+                : "Arrastra la imagen dentro del círculo y ajusta el zoom. El resultado se verá como tu avatar."}
+            </Typography>
             <Box
               sx={{
                 width: "min(100%, 360px)",
@@ -227,6 +264,8 @@ export function ImageUploader({
                 my: 1,
                 overflow: "hidden",
                 borderRadius: cover ? 1 : "50%",
+                border: "3px solid #205948",
+                boxShadow: "0 10px 30px rgba(21,60,50,0.16)",
               }}
             >
               <Box
@@ -235,7 +274,23 @@ export function ImageUploader({
                 aria-label={
                   cover ? "Vista previa de la portada" : "Vista previa del avatar recortado"
                 }
-                sx={{ width: "100%", height: "100%" }}
+                onPointerDown={startDrag}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                onDoubleClick={() => {
+                  setZoom(1);
+                  setOffsetX(0);
+                  setOffsetY(0);
+                }}
+                onWheel={wheelZoom}
+                sx={{
+                  width: "100%",
+                  height: "100%",
+                  cursor: "grab",
+                  touchAction: "none",
+                  "&:active": { cursor: "grabbing" },
+                }}
               />
             </Box>
             <Box component="label" sx={{ display: "grid", gap: 0.75 }}>
@@ -247,13 +302,7 @@ export function ImageUploader({
                 step="0.01"
                 value={zoom}
                 onChange={(event) => {
-                  const nextZoom = Number(event.target.value);
-                  setZoom(nextZoom);
-                  const { x: nextX, y: nextY } = source
-                    ? cropGeometry(source, nextZoom, size)
-                    : { x: 0, y: 0 };
-                  setOffsetX((value) => Math.min(nextX, Math.max(-nextX, value)));
-                  setOffsetY((value) => Math.min(nextY, Math.max(-nextY, value)));
+                  adjustZoom(Number(event.target.value));
                 }}
               />
             </Box>

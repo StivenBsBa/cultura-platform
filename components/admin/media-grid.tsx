@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { normalizeSearchText, searchMatches } from "@/lib/utils/search";
 import { useRouter } from "next/navigation";
 import { MediaDeleteButton } from "@/components/admin/media-delete-button";
 import { ImageUploader } from "@/components/admin/image-uploader";
-import { EntityCard, EntityGrid } from "@/components/ui/entity-card";
+import { EntityCard } from "@/components/ui/entity-card";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { SearchInput } from "@/components/ui/search-input";
 import { Input } from "@/components/ui/form-field";
@@ -32,13 +33,11 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
 
   const [query, setQuery] = useState("");
   const [missingAlt, setMissingAlt] = useState(false);
-  const term = query.trim().toLocaleLowerCase("es");
+  const term = normalizeSearchText(query);
   const visible = items.filter(
     (item) =>
       (!missingAlt || !item.alt?.trim()) &&
-      [item.alt, item.owner.name, item.owner.email].some((value) =>
-        value?.toLocaleLowerCase("es").includes(term),
-      ),
+      [item.alt, item.owner.name, item.owner.email].some((value) => searchMatches(value, term)),
   );
 
   function closeDetails() {
@@ -73,13 +72,34 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
 
   return (
     <>
-      <Paper component="section" sx={{ p: 2.5, mb: 2, borderRadius: 1.5, boxShadow: 1 }}>
+      <Paper
+        component="section"
+        sx={{
+          p: 2.5,
+          mb: 2,
+          borderRadius: 1.5,
+          border: "1px solid #dde4df",
+          boxShadow: "0 8px 24px rgba(21,60,50,0.06)",
+        }}
+      >
         <Box component="h2" sx={{ mt: 0 }}>
           Subir imagen
         </Box>
         <ImageUploader kind="CATEGORY" onUploaded={() => router.refresh()} />
       </Paper>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2, my: 2 }}>
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 1.5,
+          my: 2,
+          p: 1.5,
+          bgcolor: "background.paper",
+          border: "1px solid #dde4df",
+          borderRadius: 1.5,
+        }}
+      >
         <SearchInput
           aria-label="Buscar imágenes"
           placeholder="Descripción o propietario"
@@ -109,7 +129,18 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
             : "Todavía no hay imágenes."}
         </EmptyState>
       )}
-      <EntityGrid>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "repeat(2,minmax(0,1fr))",
+            lg: "repeat(3,minmax(220px,1fr))",
+            xl: "repeat(4,minmax(220px,1fr))",
+          },
+          gap: 2,
+        }}
+      >
         {visible.map((item) => (
           <EntityCard
             key={item.id}
@@ -127,10 +158,13 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
               component="img"
               loading="lazy"
               src={item.url}
-              alt=""
+              alt={item.alt || `Imagen de ${item.owner.name || item.owner.email}`}
+              width={900}
+              height={600}
               sx={{
                 width: "100%",
-                height: 130,
+                height: "auto",
+                aspectRatio: "16 / 10",
                 borderRadius: 1,
                 bgcolor: "#eef3f0",
                 objectFit: "cover",
@@ -148,13 +182,15 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
             </Typography>
           </EntityCard>
         ))}
-      </EntityGrid>
+      </Box>
       {selected && (
         <DetailModal title={selected.alt || "Imagen"} onClose={closeDetails}>
           <Box
             component="img"
             src={selected.url}
-            alt={selected.alt || ""}
+            alt={selected.alt || `Imagen de ${selected.owner.name || selected.owner.email}`}
+            width={1200}
+            height={800}
             sx={{ width: "100%", maxHeight: "60vh", objectFit: "contain" }}
           />
           <Typography component="p" color="text.secondary">

@@ -35,6 +35,8 @@ export function MediaDeleteButton({
     router.refresh();
   }
   return (
-    <Button variant="destructive" type="button" onClick={() => void remove()}>Eliminar</Button>
+    <Button variant="destructive" type="button" onClick={() => void remove()}>
+      Eliminar
+    </Button>
   );
 }

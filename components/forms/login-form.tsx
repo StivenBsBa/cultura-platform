@@ -66,9 +66,14 @@ export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
       }}
     >
       {!dialog && (
-        <Typography component="h1" variant="h4">
-          Bienvenido nuevamente
-        </Typography>
+        <Box sx={{ pb: 1, borderBottom: "1px solid #edf0ed" }}>
+          <Typography component="h1" variant="h4" sx={{ fontWeight: 800 }}>
+            Bienvenido nuevamente
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+            Ingresa con tu correo y contraseña para continuar.
+          </Typography>
+        </Box>
       )}
       {registered && (
         <Typography component="p" role="status">
@@ -92,7 +97,13 @@ export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
         />
       </Box>
       <Box sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-        <label htmlFor="login-password">Contraseña</label>
+        <Box
+          component="label"
+          htmlFor="login-password"
+          sx={{ display: "flex", justifyContent: "space-between" }}
+        >
+          <span>Contraseña</span>
+        </Box>
         <Box sx={{ display: "flex", minWidth: 0 }}>
           <Input
             id="login-password"

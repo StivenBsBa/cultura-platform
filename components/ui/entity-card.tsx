@@ -76,7 +76,14 @@ export function EntityCard({ children, className = "", ...props }: HTMLAttribute
           transform: "translateY(-2px)",
           borderColor: "#85aa9b",
           boxShadow: "0 12px 26px rgba(17, 61, 49, 0.12)",
-          outline: "none",
+        },
+        "&:focus-visible": {
+          outline: "3px solid #b64b35",
+          outlineOffset: "3px",
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          transition: "none",
+          "&:hover, &:focus-visible": { transform: "none" },
         },
         "& h2, & h3": { m: 0, fontSize: "1.1rem" },
         "& .entity-card-summary, & .entity-card-meta": { color: "text.secondary" },

@@ -95,13 +95,18 @@ export function RegisterForm({ dialog }: { dialog?: RegisterDialog }) {
       }}
     >
       {!dialog && (
-        <Typography component="h1" variant="h4">
-          Crea tu cuenta
-        </Typography>
+        <Box sx={{ pb: 1, borderBottom: "1px solid #edf0ed" }}>
+          <Typography component="h1" variant="h4" sx={{ fontWeight: 800 }}>
+            Crea tu cuenta
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+            Completa tus datos para guardar favoritos y participar en Cultura Platform.
+          </Typography>
+        </Box>
       )}
       <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
         Nombre
-        <Input name="name" autoComplete="name" required />
+        <Input name="name" placeholder="Nombre y apellido" autoComplete="name" required />
       </Box>
       <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
         Correo electrónico
@@ -120,7 +125,13 @@ export function RegisterForm({ dialog }: { dialog?: RegisterDialog }) {
       </Box>
       <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
         Confirmar contraseña
-        <Input name="confirmPassword" type="password" autoComplete="new-password" required />
+        <Input
+          name="confirmPassword"
+          placeholder="Repite la contraseña"
+          type="password"
+          autoComplete="new-password"
+          required
+        />
       </Box>
       {error && <FieldError>{error}</FieldError>}
       <Button type="submit" loading={loading}>

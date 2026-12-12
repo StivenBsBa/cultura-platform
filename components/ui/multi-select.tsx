@@ -41,9 +41,7 @@ export function MultiSelect({
         value={selected}
         getOptionLabel={(option) => option.name}
         isOptionEqualToValue={(option, candidate) => option.id === candidate.id}
-        onChange={(_, selectedOptions) =>
-          onChange(selectedOptions.map((option) => option.id))
-        }
+        onChange={(_, selectedOptions) => onChange(selectedOptions.map((option) => option.id))}
         noOptionsText="No hay coincidencias."
         disableCloseOnSelect
         renderInput={(params) => (

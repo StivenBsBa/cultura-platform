@@ -1,5 +1,6 @@
 import { Role } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { searchVariants } from "@/lib/utils/search";
 
 const publicUser = {
   id: true,
@@ -52,10 +53,10 @@ export const userRepository = {
         ...(excludeId ? { NOT: { id: excludeId } } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search, mode: "insensitive" } },
-                { email: { contains: search, mode: "insensitive" } },
-              ],
+              OR: searchVariants(search).flatMap((term) => [
+                { name: { contains: term, mode: "insensitive" as const } },
+                { email: { contains: term, mode: "insensitive" as const } },
+              ]),
             }
           : {}),
       },
@@ -66,10 +67,10 @@ export const userRepository = {
         ...(excludeId ? { NOT: { id: excludeId } } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search, mode: "insensitive" } },
-                { email: { contains: search, mode: "insensitive" } },
-              ],
+              OR: searchVariants(search).flatMap((term) => [
+                { name: { contains: term, mode: "insensitive" as const } },
+                { email: { contains: term, mode: "insensitive" as const } },
+              ]),
             }
           : {}),
       },

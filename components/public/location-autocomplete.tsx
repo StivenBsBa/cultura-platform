@@ -270,7 +270,7 @@ export function LocationAutocomplete({
             "&:hover": { bgcolor: "#285f4c", boxShadow: 1 },
           }}
         >
-          Usar mi ubicación
+          Mi ubicación
         </MuiButton>
       </Box>
       {status === "loading" && (

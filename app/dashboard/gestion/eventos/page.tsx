@@ -5,11 +5,11 @@ import { EventCard } from "@/components/events/event-card";
 import { Role } from "@/generated/prisma/client";
 import { contentActionsFor } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
-import { ContentCardGrid } from "@/components/ui/entity-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
 export default async function ManagedEventsPage() {
   const actor = await requireContentManager();
@@ -22,34 +22,37 @@ export default async function ManagedEventsPage() {
 
   return (
     <PageContainer component="main">
-      <Typography
-        component="h1"
-        variant="h3"
-        sx={{
-          fontFamily: "Georgia,serif",
-          fontWeight: 700,
-          fontSize: "clamp(2rem,4vw,3rem)",
-          mb: 1,
-        }}
-      >
-        {actor.role === Role.ADMIN ? "Eventos" : "Mis eventos"}
-      </Typography>
-      <Typography component="p" color="text.secondary">
-        {actor.role === Role.ADMIN
-          ? "Gestión y revisión de contenido."
-          : "Tus borradores y propuestas aparecen aquí."}
-      </Typography>
-      <Button
-        sx={{ my: 2, minHeight: 44 }}
-        component={NextLinkAdapter}
-        href="/dashboard/gestion/eventos/nuevo"
-      >
-        Crear evento
-      </Button>
+      <DashboardPageHeader
+        title={actor.role === Role.ADMIN ? "Eventos" : "Mis eventos"}
+        description={
+          actor.role === Role.ADMIN
+            ? "Gestiona fechas, publicación y acciones administrativas."
+            : "Tus borradores y propuestas aparecen aquí."
+        }
+        action={
+          <Button
+            sx={{ minHeight: 44 }}
+            component={NextLinkAdapter}
+            href="/dashboard/gestion/eventos/nuevo"
+          >
+            Crear evento
+          </Button>
+        }
+      />
       {events.length === 0 ? (
         <EmptyState>Todavía no hay eventos.</EmptyState>
       ) : (
-        <ContentCardGrid>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              md: "repeat(2,minmax(0,1fr))",
+              xl: "repeat(2,minmax(0,1fr))",
+            },
+            gap: 2,
+          }}
+        >
           {events.map((event) => (
             <EventCard
               key={event.id}
@@ -68,7 +71,7 @@ export default async function ManagedEventsPage() {
               }
             />
           ))}
-        </ContentCardGrid>
+        </Box>
       )}
     </PageContainer>
   );

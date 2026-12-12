@@ -5,11 +5,11 @@ import { PlaceCard } from "@/components/places/place-card";
 import { Role } from "@/generated/prisma/client";
 import { contentActionsFor } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
-import { ContentCardGrid } from "@/components/ui/entity-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Typography } from "@mui/material";
+import { Box } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
 export default async function ManagedPlacesPage() {
   const actor = await requireContentManager();
@@ -21,34 +21,37 @@ export default async function ManagedPlacesPage() {
 
   return (
     <PageContainer component="main">
-      <Typography
-        component="h1"
-        variant="h3"
-        sx={{
-          fontFamily: "Georgia,serif",
-          fontWeight: 700,
-          fontSize: "clamp(2rem,4vw,3rem)",
-          mb: 1,
-        }}
-      >
-        {actor.role === Role.ADMIN ? "Lugares" : "Mis lugares"}
-      </Typography>
-      <Typography component="p" color="text.secondary">
-        {actor.role === Role.ADMIN
-          ? "Gestión y revisión de contenido."
-          : "Tus borradores y propuestas aparecen aquí."}
-      </Typography>
-      <Button
-        sx={{ my: 2, minHeight: 44 }}
-        component={NextLinkAdapter}
-        href="/dashboard/gestion/lugares/nuevo"
-      >
-        Crear lugar
-      </Button>
+      <DashboardPageHeader
+        title={actor.role === Role.ADMIN ? "Lugares" : "Mis lugares"}
+        description={
+          actor.role === Role.ADMIN
+            ? "Gestiona ubicaciones, publicación y acciones administrativas."
+            : "Tus borradores y propuestas aparecen aquí."
+        }
+        action={
+          <Button
+            sx={{ minHeight: 44 }}
+            component={NextLinkAdapter}
+            href="/dashboard/gestion/lugares/nuevo"
+          >
+            Crear lugar
+          </Button>
+        }
+      />
       {places.length === 0 ? (
         <EmptyState>Todavía no hay lugares.</EmptyState>
       ) : (
-        <ContentCardGrid>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "repeat(2,minmax(0,1fr))",
+              lg: "repeat(3,minmax(300px,1fr))",
+            },
+            gap: 2,
+          }}
+        >
           {places.map((place) => (
             <PlaceCard
               key={place.id}
@@ -67,7 +70,7 @@ export default async function ManagedPlacesPage() {
               }
             />
           ))}
-        </ContentCardGrid>
+        </Box>
       )}
     </PageContainer>
   );

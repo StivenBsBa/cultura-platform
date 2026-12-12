@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/content-media-access";
 import { slugify } from "@/lib/utils/slug";
 import type { z } from "zod";
+import { searchVariants } from "@/lib/utils/search";
 import type {
   eventCreateSchema,
   eventQuerySchema,
@@ -30,7 +31,13 @@ function eventWhere(query: EventQuery): Prisma.EventWhereInput {
     // Este service respalda únicamente listados públicos. Los estados internos
     // se consultan mediante repositorios en vistas protegidas.
     status: ContentStatus.PUBLISHED,
-    ...(query.search ? { name: { contains: query.search, mode: "insensitive" } } : {}),
+    ...(query.search
+      ? {
+          OR: searchVariants(query.search).map((term) => ({
+            name: { contains: term, mode: "insensitive" as const },
+          })),
+        }
+      : {}),
     ...(query.category ? { categories: { some: { category: { slug: query.category } } } } : {}),
     ...(query.city ? { place: { city: { slug: query.city } } } : {}),
     ...(query.minPrice !== undefined || query.maxPrice !== undefined
@@ -41,19 +48,34 @@ function eventWhere(query: EventQuery): Prisma.EventWhereInput {
   };
 }
 function publicOccurrenceRange(query: EventQuery, now: Date): Prisma.DateTimeFilter {
+  const period = query.period as string | undefined;
+  if (query.date) {
+    const day = new Date(`${query.date}T00:00:00`);
+    if (!Number.isNaN(day.getTime())) {
+      const end = new Date(day);
+      end.setHours(23, 59, 59, 999);
+      return { gte: day, lte: end };
+    }
+  }
+  if (period === "past") {
+    return { lt: now };
+  }
+  if (period === "all") {
+    return {};
+  }
   const startsAt: Prisma.DateTimeFilter = {
     ...(query.startsFrom
       ? { gte: query.startsFrom }
-      : query.sort === "upcoming" || query.period
+      : query.sort === "upcoming" && period !== "past" && period !== "all"
         ? { gte: now }
         : {}),
     ...(query.startsTo ? { lte: query.startsTo } : {}),
   };
-  if (!query.period) return startsAt;
+  if (!period || period === "upcoming" || period === "all" || period === "past") return startsAt;
   const end = new Date(now);
-  if (query.period === "today") end.setHours(23, 59, 59, 999);
-  if (query.period === "next_7_days") end.setDate(end.getDate() + 7);
-  if (query.period === "weekend") {
+  if (period === "today") end.setHours(23, 59, 59, 999);
+  if (period === "next_7_days") end.setDate(end.getDate() + 7);
+  if (period === "weekend") {
     const days = (6 - end.getDay() + 7) % 7;
     end.setDate(end.getDate() + days + 1);
     end.setHours(23, 59, 59, 999);
@@ -63,7 +85,8 @@ function publicOccurrenceRange(query: EventQuery, now: Date): Prisma.DateTimeFil
 export const eventService = {
   async list(query: EventQuery) {
     const where = eventWhere(query);
-    if (query.sort === "upcoming") {
+    const period = query.period as string | undefined;
+    if (query.sort === "upcoming" && period !== "all" && period !== "past") {
       const now = new Date();
       const range = publicOccurrenceRange(query, now);
       return eventRepository.findPublicUpcoming({

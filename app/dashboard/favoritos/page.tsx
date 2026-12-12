@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { favoriteService } from "@/lib/services/favorite.service";
 import { Stack, Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { FavoriteButton } from "@/components/favorite-button";
 
 export default async function DashboardFavoritesPage() {
@@ -14,33 +15,18 @@ export default async function DashboardFavoritesPage() {
   ] as const;
   return (
     <PageContainer component="main">
-      <Link
-        href="/dashboard"
-        style={{
-          color: "#205948",
-          fontWeight: 700,
-          display: "inline-flex",
-          alignItems: "center",
-          minHeight: 44,
-        }}
-      >
-        ← Volver a mi cuenta
-      </Link>
-      <Typography
-        component="h1"
-        variant="h3"
-        sx={{ fontFamily: "Georgia,serif", fontSize: "clamp(2rem,4vw,3rem)", fontWeight: 700 }}
-      >
-        Favoritos
-      </Typography>
+      <DashboardPageHeader
+        title="Favoritos"
+        description="Eventos y lugares que guardaste para encontrarlos rápidamente."
+      />
       {groups.map((group) => (
         <Stack
           component="section"
           key={group.type}
-          spacing={2}
+          spacing={1.5}
           sx={{
             mt: 3,
-            p: { xs: 2, md: 3 },
+            p: { xs: 2, md: 2.5 },
             bgcolor: "background.paper",
             border: "1px solid #d9e1dc",
             borderRadius: 1.5,
@@ -64,14 +50,23 @@ export default async function DashboardFavoritesPage() {
           {group.items.map((item) => (
             <Stack
               key={item.id}
-              direction={{ xs: "column", sm: "row" }}
+              direction="row"
               sx={{
-                alignItems: { xs: "start", sm: "center" },
+                alignItems: "center",
                 justifyContent: "space-between",
-                overflowWrap: "anywhere",
+                gap: 2,
+                minHeight: 64,
+                px: 1.5,
+                border: "1px solid #edf0ed",
+                borderRadius: 1,
               }}
             >
-              <Link href={"/" + group.path + "/" + item.slug}>{item.name}</Link>
+              <Link
+                href={"/" + group.path + "/" + item.slug}
+                style={{ minWidth: 0, overflowWrap: "anywhere" }}
+              >
+                {item.name}
+              </Link>
               <FavoriteButton type={group.type} targetId={item.id} saved />
             </Stack>
           ))}

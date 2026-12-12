@@ -96,6 +96,14 @@
   color: #205948;
 }
 @media (max-width: 860px) {
+  .pageHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .headerActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .welcome {
     grid-template-columns: minmax(0, 1fr);
   }
