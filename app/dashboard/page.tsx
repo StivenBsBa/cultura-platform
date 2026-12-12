@@ -9,6 +9,7 @@ import { categoryRepository } from "@/lib/repositories/category.repository";
 import { mediaRepository } from "@/lib/repositories/media.repository";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { PageContainer } from "@/components/ui/page-container";
+<<<<<<< HEAD
 import { MyProfileCard } from "@/components/profile/my-profile-card";
 import { redirect } from "next/navigation";
 import styles from "./dashboard.module.css";
@@ -81,6 +82,48 @@ export default async function DashboardPage() {
         {create && (
           <SummaryCards
             cards={[
+=======
+import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
+import { formatRoleLabel } from "@/lib/utils/user-role";
+export default async function DashboardPage() {
+  const user = await requireUser();
+  const showSummary = canManageUsers(user) || canModerate(user) || canCreateContent(user);
+  const summary = showSummary
+    ? await Promise.all([
+      userRepository.count(),
+      eventRepository.countAll(),
+      placeRepository.countAll(),
+      eventRepository.countPending(),
+      placeRepository.countPending(),
+      canManageUsers(user) ? categoryService.list() : Promise.resolve([]),
+      canManageUsers(user) ? mediaRepository.list() : Promise.resolve([]),
+    ])
+    : null;
+  return (
+    <PageContainer component="main" sx={{ py: 5 }}>
+      <Typography component="h1" variant="h3">
+        Hola
+      </Typography>
+      <Typography component="p" color="text.secondary">
+        Rol: {formatRoleLabel(user.role)}
+      </Typography>
+      {summary && (
+        <>
+          <Typography component="h2" variant="h5" sx={{ mt: 4, mb: 2 }}>
+            Resumen general
+          </Typography>
+          <SummaryCards
+            cards={[
+              ...(canManageUsers(user)
+                ? [
+                  {
+                    label: "Usuarios",
+                    value: summary[0],
+                    href: "/dashboard/gestion/usuarios",
+                  },
+                ]
+                : []),
+>>>>>>> origin/master
               {
                 label: manage ? "Eventos" : "Mis eventos",
                 value: manage ? events : stats.events,
@@ -93,12 +136,21 @@ export default async function DashboardPage() {
               },
               ...(moderate
                 ? [
+<<<<<<< HEAD
                     {
                       label: "Pendientes de revisión",
                       value: pendingEvents + pendingPlaces,
                       href: "/dashboard/gestion/moderacion",
                     },
                   ]
+=======
+                  {
+                    label: "Pendientes",
+                    value: summary[3] + summary[4],
+                    href: "/dashboard/gestion/moderacion",
+                  },
+                ]
+>>>>>>> origin/master
                 : []),
             ]}
           />
@@ -109,9 +161,54 @@ export default async function DashboardPage() {
           <h2>Administración</h2>
           <SummaryCards
             cards={[
+<<<<<<< HEAD
               { label: "Usuarios", value: users, href: "/dashboard/gestion/usuarios" },
               { label: "Categorías", value: categories, href: "/dashboard/gestion/categorias" },
               { label: "Biblioteca de imágenes", value: media, href: "/dashboard/gestion/media" },
+=======
+              ...(canCreateContent(user)
+                ? [
+                  {
+                    label: "Eventos",
+                    value: summary?.[1] ?? 0,
+                    href: "/dashboard/gestion/eventos",
+                  },
+                  {
+                    label: "Lugares",
+                    value: summary?.[2] ?? 0,
+                    href: "/dashboard/gestion/lugares",
+                  },
+                ]
+                : []),
+              ...(canManageUsers(user)
+                ? [
+                  {
+                    label: "Categorías",
+                    value: summary?.[5].length ?? 0,
+                    href: "/dashboard/gestion/categorias",
+                  },
+                  {
+                    label: "Usuarios",
+                    value: summary?.[0] ?? 0,
+                    href: "/dashboard/gestion/usuarios",
+                  },
+                  {
+                    label: "Media",
+                    value: summary?.[6].length ?? 0,
+                    href: "/dashboard/gestion/media",
+                  },
+                ]
+                : []),
+              ...(canModerate(user)
+                ? [
+                  {
+                    label: "Moderación",
+                    value: (summary?.[3] ?? 0) + (summary?.[4] ?? 0),
+                    href: "/dashboard/gestion/moderacion",
+                  },
+                ]
+                : []),
+>>>>>>> origin/master
             ]}
           />
         </section>

@@ -1,18 +1,24 @@
+<<<<<<< HEAD
 import { CatalogCard, CatalogGrid } from "@/components/public/catalog";
 import Link from "next/link";
+=======
+import { PlaceCard } from "@/components/places/place-card";
+import { ContentFilters } from "@/components/ui/content-filters";
+>>>>>>> origin/master
 import { placeService } from "@/lib/services/place.service";
+import { categoryService } from "@/lib/services/category.service";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchInput } from "@/components/ui/search-input";
-import { Button } from "@/components/ui/button";
 import { Box } from "@mui/material";
 import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
+
 export default async function PlacesPage({
   searchParams,
 }: {
   searchParams: Promise<{
     search?: string;
     cityId?: string;
+    category?: string;
     lat?: string;
     lng?: string;
     radius?: string;
@@ -24,15 +30,19 @@ export default async function PlacesPage({
   const lng = Number(query.lng);
   const nearby =
     Number.isFinite(lat) && Number.isFinite(lng) && [5000, 10000, 25000, 50000].includes(radius);
-  const { data } = nearby
-    ? { data: await placeService.nearbyDetails(lat, lng, radius) }
-    : await placeService.list({
+  const [categories, { data }] = await Promise.all([
+    categoryService.list("PLACE"),
+    nearby
+      ? { data: await placeService.nearbyDetails(lat, lng, radius) }
+      : placeService.list({
         page: 1,
         pageSize: 20,
         sort: "newest",
         search: query.search,
+        category: query.category,
         cityId: query.cityId,
-      });
+      }),
+  ]);
   return (
     <>
       <PageContainer component="main">
@@ -49,6 +59,7 @@ export default async function PlacesPage({
         >
           Lugares para descubrir
         </Typography>
+<<<<<<< HEAD
         <Box
           component="form"
           sx={{
@@ -80,6 +91,26 @@ export default async function PlacesPage({
         <CatalogGrid>
           {data.map((item) => (
             <CatalogCard key={item.id} item={item} />
+=======
+        <ContentFilters
+          search={query.search}
+          category={query.category}
+          categories={categories}
+          lat={query.lat}
+          lng={query.lng}
+          radius={query.radius}
+          searchPlaceholder="Busca un lugar"
+        />
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gap: 2,
+          }}
+        >
+          {data.map((place) => (
+            <PlaceCard key={place.id} place={place} />
+>>>>>>> origin/master
           ))}
         </CatalogGrid>
         {data.length === 0 && (
