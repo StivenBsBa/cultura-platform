@@ -9,7 +9,7 @@ import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 export const metadata: Metadata = {
   title: { default: "Cultura Platform", template: "%s | Cultura Platform" },
   description: "Eventos, lugares y experiencias culturales.",
-  metadataBase: new URL(process.env.AUTH_URL ?? "http://localhost:7120"),
+  metadataBase: new URL(process.env.AUTH_URL ?? "http://localhost:3000"),
   icons: { icon: "/icon.svg" },
 };
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
