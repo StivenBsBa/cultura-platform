@@ -7,3 +7,5 @@ generated/
 prisma/migrations/
 .env
 *.log
+
+.agents/skills/

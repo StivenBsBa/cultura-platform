@@ -1,19 +1,50 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ActionGroup } from "@/components/ui/entity-card";
 import { Box, Dialog, DialogContent, DialogTitle, Typography } from "@mui/material";
 const types = ["image/jpeg", "image/png", "image/webp"];
-const OUTPUT_SIZE = 512;
+const avatarSize = { width: 512, height: 512 };
+const coverSize = { width: 1200, height: 600 };
+function cropGeometry(image: HTMLImageElement, zoom: number, size: typeof avatarSize) {
+  const scale = Math.max(size.width / image.naturalWidth, size.height / image.naturalHeight) * zoom;
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  return {
+    width,
+    height,
+    x: Math.max(0, (width - size.width) / 2),
+    y: Math.max(0, (height - size.height) / 2),
+  };
+}
+function drawCrop(
+  target: HTMLCanvasElement,
+  image: HTMLImageElement,
+  currentZoom: number,
+  x: number,
+  y: number,
+  size: typeof avatarSize,
+) {
+  target.width = size.width;
+  target.height = size.height;
+  const rect = cropGeometry(image, currentZoom, size);
+  target.getContext("2d")?.drawImage(image, x - rect.x, y - rect.y, rect.width, rect.height);
+}
+
 export function ImageUploader({
   kind,
   entityId,
   onUploaded,
+  onUploading,
 }: {
   kind: "EVENT" | "PLACE" | "USER" | "CATEGORY";
   entityId?: string;
+  onUploading?: (active: boolean) => void;
   onUploaded?: (url: string, mediaId?: string) => void;
 }) {
+  const cover = kind === "EVENT" || kind === "PLACE";
+  const size = cover ? coverSize : avatarSize;
+  const original = useRef<File | null>(null);
   const [preview, setPreview] = useState("");
   const [status, setStatus] = useState("");
   const [cropSrc, setCropSrc] = useState("");
@@ -22,46 +53,26 @@ export function ImageUploader({
   const [offsetY, setOffsetY] = useState(0);
   const [source, setSource] = useState<HTMLImageElement | null>(null);
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cropTitleId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  function drawCrop(
-    target: HTMLCanvasElement,
-    image: HTMLImageElement,
-    currentZoom: number,
-    x: number,
-    y: number,
-  ) {
-    target.width = OUTPUT_SIZE;
-    target.height = OUTPUT_SIZE;
-    const context = target.getContext("2d");
-    if (!context) return;
-    context.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
-    const scale =
-      Math.max(OUTPUT_SIZE / image.naturalWidth, OUTPUT_SIZE / image.naturalHeight) * currentZoom;
-    const width = image.naturalWidth * scale;
-    const height = image.naturalHeight * scale;
-    context.drawImage(
-      image,
-      (OUTPUT_SIZE - width) / 2 + x,
-      (OUTPUT_SIZE - height) / 2 + y,
-      width,
-      height,
-    );
-  }
-  useEffect(() => {
-    if (source && canvasRef.current) drawCrop(canvasRef.current, source, zoom, offsetX, offsetY);
-  }, [source, zoom, offsetX, offsetY]);
-  const limits = source
-    ? (() => {
-        const scale =
-          Math.max(OUTPUT_SIZE / source.naturalWidth, OUTPUT_SIZE / source.naturalHeight) * zoom;
-        return {
-          x: Math.max(0, (source.naturalWidth * scale - OUTPUT_SIZE) / 2),
-          y: Math.max(0, (source.naturalHeight * scale - OUTPUT_SIZE) / 2),
-        };
-      })()
-    : { x: 0, y: 0 };
+  useEffect(
+    () => () => {
+      if (cropSrc) URL.revokeObjectURL(cropSrc);
+    },
+    [cropSrc],
+  );
+  const bindCanvas = useCallback(
+    (canvas: HTMLCanvasElement | null) => {
+      canvasRef.current = canvas;
+      if (canvas && source) drawCrop(canvas, source, zoom, offsetX, offsetY, size);
+    },
+    [source, zoom, offsetX, offsetY, size],
+  );
+  const limits = source ? cropGeometry(source, zoom, size) : { x: 0, y: 0 };
   async function upload(file: File) {
     setUploading(true);
+    onUploading?.(true);
     setStatus("Subiendo…");
     try {
       const presign = await fetch("/api/v1/uploads/presign", {
@@ -99,6 +110,7 @@ export function ImageUploader({
       setStatus(error instanceof Error ? error.message : "No fue posible subir la imagen.");
     } finally {
       setUploading(false);
+      onUploading?.(false);
     }
   }
   function select(file: File) {
@@ -110,13 +122,12 @@ export function ImageUploader({
       setStatus("La imagen no puede superar 5 MB.");
       return;
     }
-    // Solo el avatar requiere composición cuadrada. Las portadas conservan su
-    // proporción original durante toda la subida.
-    if (kind !== "USER") {
-      setPreview(URL.createObjectURL(file));
+    if (kind === "CATEGORY") {
       void upload(file);
       return;
     }
+    original.current = file;
+    setStatus("");
     const image = new Image();
     image.onload = () => {
       setSource(image);
@@ -125,7 +136,17 @@ export function ImageUploader({
       setOffsetX(0);
       setOffsetY(0);
     };
-    image.src = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setStatus("No se pudo abrir la imagen. Selecciona otro archivo.");
+    };
+    image.src = objectUrl;
+  }
+  function cancelCrop() {
+    original.current = null;
+    setCropSrc("");
+    setSource(null);
   }
   function confirmCrop() {
     if (!source || !canvasRef.current) return;
@@ -135,9 +156,10 @@ export function ImageUploader({
           setStatus("No se pudo generar el recorte.");
           return;
         }
-        setCropSrc("");
-        setSource(null);
-        void upload(new File([blob], "avatar.webp", { type: "image/webp" }));
+        cancelCrop();
+        void upload(
+          new File([blob], cover ? "portada.webp" : "avatar.webp", { type: "image/webp" }),
+        );
       },
       "image/webp",
       0.9,
@@ -148,21 +170,22 @@ export function ImageUploader({
       <Typography component="p" color="text.secondary">
         Formatos permitidos: JPG, PNG y WebP. Tamaño máximo: 5 MB.
       </Typography>
-      <Button component="label" disabled={uploading}>
+      <Button type="button" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
         Seleccionar imagen
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-          disabled={uploading}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) select(file);
-            event.currentTarget.value = "";
-          }}
-        />
       </Button>
-      {preview && (
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        disabled={uploading}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) select(file);
+          event.currentTarget.value = "";
+        }}
+      />
+      {!cover && preview && (
         <Box
           component="img"
           src={preview}
@@ -181,28 +204,37 @@ export function ImageUploader({
       {cropSrc && (
         <Dialog
           open
-          onClose={() => {}}
+          onClose={cancelCrop}
+          aria-labelledby={cropTitleId}
           maxWidth={false}
           slotProps={{ paper: { sx: { width: "min(100% - 2rem, 500px)" } } }}
         >
-          <DialogTitle id="crop-title">
-            {kind === "USER" ? "Ajustar avatar" : "Ajustar imagen"}
+          <DialogTitle id={cropTitleId}>
+            {kind === "USER" ? "Ajustar avatar" : "Ajustar portada"}
           </DialogTitle>
-          <DialogContent sx={{ display: "grid", gap: 2 }}>
+          <DialogContent sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 2 }}>
+            {cover && (
+              <Typography variant="body2">
+                El recorte se adapta a las tarjetas del catálogo (2:1). También puedes conservar el
+                archivo original.
+              </Typography>
+            )}
             <Box
               sx={{
                 width: "min(100%, 360px)",
-                aspectRatio: 1,
+                aspectRatio: size.width / size.height,
                 mx: "auto",
                 my: 1,
                 overflow: "hidden",
-                borderRadius: "50%",
+                borderRadius: cover ? 1 : "50%",
               }}
             >
               <Box
                 component="canvas"
-                ref={canvasRef}
-                aria-label="Vista previa del avatar recortado"
+                ref={bindCanvas}
+                aria-label={
+                  cover ? "Vista previa de la portada" : "Vista previa del avatar recortado"
+                }
                 sx={{ width: "100%", height: "100%" }}
               />
             </Box>
@@ -217,18 +249,9 @@ export function ImageUploader({
                 onChange={(event) => {
                   const nextZoom = Number(event.target.value);
                   setZoom(nextZoom);
-                  const scale = source
-                    ? Math.max(
-                        OUTPUT_SIZE / source.naturalWidth,
-                        OUTPUT_SIZE / source.naturalHeight,
-                      ) * nextZoom
-                    : 1;
-                  const nextX = source
-                    ? Math.max(0, (source.naturalWidth * scale - OUTPUT_SIZE) / 2)
-                    : 0;
-                  const nextY = source
-                    ? Math.max(0, (source.naturalHeight * scale - OUTPUT_SIZE) / 2)
-                    : 0;
+                  const { x: nextX, y: nextY } = source
+                    ? cropGeometry(source, nextZoom, size)
+                    : { x: 0, y: 0 };
                   setOffsetX((value) => Math.min(nextX, Math.max(-nextX, value)));
                   setOffsetY((value) => Math.min(nextY, Math.max(-nextY, value)));
                 }}
@@ -267,19 +290,26 @@ export function ImageUploader({
               >
                 Restablecer
               </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setCropSrc("");
-                  setSource(null);
-                }}
-                disabled={uploading}
-              >
+              <Button variant="ghost" type="button" onClick={cancelCrop} disabled={uploading}>
                 Cancelar
               </Button>
+              {cover && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const file = original.current;
+                    if (file) {
+                      cancelCrop();
+                      void upload(file);
+                    }
+                  }}
+                >
+                  Usar original
+                </Button>
+              )}
               <Button type="button" onClick={confirmCrop} loading={uploading}>
-                Usar avatar
+                {cover ? "Usar recorte" : "Usar avatar"}
               </Button>
             </ActionGroup>
           </DialogContent>

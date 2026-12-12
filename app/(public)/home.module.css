@@ -1,0 +1,128 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 2%;
+  align-items: center;
+  padding: clamp(36px, 4vw, 66px) 0;
+}
+.kicker {
+  color: #a33d18;
+  font-size: 0.79rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 800;
+  margin: 0;
+}
+.hero h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  text-wrap: balance;
+  font-size: clamp(3rem, 5.3vw, 4.9rem);
+  line-height: 1.02;
+  letter-spacing: -0.046em;
+  margin: 16px 0 20px;
+}
+.hero em {
+  color: #a8431c;
+}
+.hero h1 + p {
+  margin: 0 0 24px;
+  color: #415c52;
+  max-width: 52ch;
+  font-size: clamp(1rem, 1.4vw, 1.13rem);
+  line-height: 1.55;
+}
+.landscape {
+  width: 100%;
+  height: auto;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #205e4b;
+  font-weight: 700;
+  font-size: 0.94rem;
+  min-height: 44px;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.intro .link {
+  margin-top: 8px;
+}
+.agenda {
+  background: #fffdf8;
+  border-top: 1px solid #e7e1d4;
+  padding: clamp(28px, 3vw, 48px) 0 72px;
+}
+.agenda section + section {
+  margin-top: 52px;
+}
+.title,
+.title h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  row-gap: 0;
+}
+.title h2 {
+  font-size: clamp(1.45rem, 2.45vw, 2rem);
+  margin: 0;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+.title h2 svg {
+  color: #ac421d;
+  flex-shrink: 0;
+}
+@media (min-width: 841px) and (max-width: 1100px) {
+  .intro > div > div:first-child {
+    flex-direction: column;
+  }
+}
+@media (max-width: 840px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 30px 0 0;
+  }
+  .hero h1 {
+    font-size: clamp(2.22rem, 8.8vw, 3.35rem);
+    margin: 10px 0 12px;
+  }
+  .hero h1 + p {
+    margin-bottom: 16px;
+  }
+  .landscape {
+    max-width: 440px;
+    justify-self: center;
+    width: 84%;
+    margin-top: 0;
+  }
+  .title {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .kicker {
+    font-size: 0.67rem;
+    letter-spacing: 0.08em;
+  }
+  .title h2 {
+    font-size: 1.22rem;
+    gap: 7px;
+  }
+  .title h2 svg {
+    display: none;
+  }
+  .title .link {
+    font-size: 0.81rem;
+    gap: 4px;
+  }
+}

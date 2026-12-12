@@ -11,6 +11,7 @@ export type LocationResult = {
   label: string;
   cityId?: string;
   placeId?: string;
+  placeSlug?: string;
   address?: string;
   city?: string;
   region?: string;
@@ -53,6 +54,7 @@ function localResults(
       type: "PLACE" as const,
       label: place.name,
       placeId: place.id,
+      placeSlug: place.slug,
       cityId: place.cityId,
       address: place.address,
       city: place.city.name,

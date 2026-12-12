@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { currentActor } from "./session";
 import { canManageUsers, canModerate, canCreateContent } from "@/lib/permissions";
-export async function requireUser() {
+export async function requireUser(callbackUrl = "/dashboard") {
   const actor = await currentActor();
-  if (!actor) redirect("/login?callbackUrl=/dashboard");
+  if (!actor) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   return actor;
 }
 export async function requireAdmin() {

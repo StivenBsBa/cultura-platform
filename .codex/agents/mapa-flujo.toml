@@ -1,0 +1,6 @@
+name = "mapa_flujo"
+description = "Rastrea puntos de entrada y dependencias de un flujo de Cultura Platform."
+developer_instructions = """
+Lee y aplica docs/agents/mapa-flujo.md desde la raíz del repositorio.
+Amplía el contexto solo con las skills que correspondan a la tarea.
+"""

@@ -54,7 +54,7 @@ export function UserProfileModal({
   onSaved: (user: UserRecord) => void;
   onDeleted?: (id: string) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(self);
   const [draft, setDraft] = useState(user);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -63,6 +63,7 @@ export function UserProfileModal({
   const canEdit = self || admin;
   const canDelete = admin && !self;
   function cancel() {
+    if (self) return onClose();
     setDraft(user);
     setError("");
     setFieldErrors({});
@@ -193,7 +194,7 @@ export function UserProfileModal({
     }
   }
   return (
-    <Modal title={self ? "Mi perfil" : "Perfil de usuario"} onClose={onClose} size="sm">
+    <Modal title={self ? "Editar perfil" : "Perfil de usuario"} onClose={onClose} size="sm">
       <Avatar
         src={draft.image ?? undefined}
         alt="Avatar"

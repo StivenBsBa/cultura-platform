@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 
 const include = {
   coverMedia: true,
-  author: { select: { id: true, name: true, email: true, role: true } },
+  author: { select: { id: true, name: true, role: true } },
   place: { include: { city: true } },
   occurrences: { orderBy: { startsAt: "asc" as const } },
   categories: { include: { category: true } },

@@ -26,7 +26,13 @@ export function SearchInput({ onClear, value, defaultValue, ...props }: Props) {
           </InputAdornment>
         ) : undefined
       }
-      sx={{ minWidth: "min(100%, 18rem)", flex: 1 }}
+      sx={{
+        minWidth: "min(100%, 18rem)",
+        flex: 1,
+        bgcolor: "background.paper",
+        minHeight: 44,
+        "& input::placeholder": { opacity: 1, color: "#53665f" },
+      }}
     />
   );
 }

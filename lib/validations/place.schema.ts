@@ -1,6 +1,7 @@
 import { ContentStatus } from "@/generated/prisma/client";
 import { z } from "zod";
 import { coordinatesSchema, paginationSchema } from "./common";
+const categoryIdsSchema = z.array(z.string().cuid()).max(8);
 const contentSchema = z.record(z.string(), z.unknown()).optional().nullable();
 
 export const placeCreateSchema = z.object({
@@ -19,12 +20,15 @@ export const placeCreateSchema = z.object({
   cityId: z.string().cuid(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  categoryIds: z.array(z.string().cuid()).max(8).default([]),
+  categoryIds: categoryIdsSchema.default([]),
   status: z.nativeEnum(ContentStatus).optional(),
 });
 export const placeUpdateSchema = placeCreateSchema
   .partial()
-  .extend({ status: z.nativeEnum(ContentStatus).optional() })
+  .extend({
+    status: z.nativeEnum(ContentStatus).optional(),
+    categoryIds: categoryIdsSchema.optional(),
+  })
   .refine(
     (input) =>
       (input.lat === undefined && input.lng === undefined) ||

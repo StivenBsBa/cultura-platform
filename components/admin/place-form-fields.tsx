@@ -4,8 +4,9 @@ import {
   type LocationResult,
 } from "@/components/public/location-autocomplete";
 import { PlaceMap } from "@/components/maps/place-map";
-import { Box, Typography } from "@mui/material";
+import { Autocomplete, Box, TextField, Typography } from "@mui/material";
 type Props = {
+  cities: { id: string; name: string }[];
   address: string;
   cityId: string;
   latitude?: number;
@@ -17,6 +18,7 @@ type Props = {
   onSelect: (result: LocationResult) => void;
 };
 export function PlaceFormFields({
+  cities,
   address,
   cityId,
   latitude,
@@ -47,15 +49,26 @@ export function PlaceFormFields({
           onChange={(event) => onAddress(event.target.value)}
         />
       </Field>
-      <Field label="Ciudad ID">
-        <Input
-          name="cityId"
-          required
-          placeholder="cuid de la ciudad"
-          value={cityId}
-          onChange={(event) => onCityId(event.target.value)}
-        />
-      </Field>
+      <Autocomplete
+        options={cities}
+        value={cities.find((city) => city.id === cityId) ?? null}
+        getOptionLabel={(city) => city.name}
+        onChange={(_, city) => onCityId(city?.id ?? "")}
+        noOptionsText="No encontramos esa ciudad en el catálogo."
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            required
+            label="Ciudad"
+            placeholder="Escribe el nombre de la ciudad…"
+          />
+        )}
+      />
+      <input type="hidden" name="cityId" value={cityId} />
+      <Typography variant="body2" color="text.secondary">
+        Busca una dirección o usa tu ubicación para completar las coordenadas. Puedes ajustar el
+        punto en el mapa.
+      </Typography>
       <Box
         sx={{
           display: "grid",

@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
+import { serviceError } from "@/lib/api/handler";
 import { currentActor } from "@/lib/auth/session";
 import { canManageUsers } from "@/lib/permissions";
 import { apiData, apiError } from "@/lib/api/response";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { categoryService } from "@/lib/services/category.service";
 export async function GET() {
+  if (!(await admin())) return apiError("Forbidden", 403);
   const data = await categoryService.list();
   return apiData(data);
 }
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return apiError("Invalid category", 422);
   try {
     return apiData(await categoryService.create(parsed.data), 201);
-  } catch {
-    return apiError("Category already exists", 409);
+  } catch (error) {
+    return serviceError(error);
   }
 }

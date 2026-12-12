@@ -1,124 +1,93 @@
-import { Box, CardActionArea, Typography } from "@mui/material";
-import { CalendarDays, MapPin, Tags, ArrowRight } from "lucide-react";
-import { LocationAutocomplete } from "@/components/public/location-autocomplete";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, Compass, Shapes } from "lucide-react";
 import { PageContainer } from "@/components/ui/page-container";
-import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
-export default function HomePage() {
-  return (
-    <>
-      <main>
-        <Box component="section" sx={{ bgcolor: "background.default" }}>
-          <PageContainer sx={{ pt: { xs: 8, md: 14 }, pb: { xs: 6, md: 10 } }}>
-            <Typography component="p" sx={{ color: "primary.main", fontWeight: 800 }}>
-              CULTURA, TURISMO Y COMUNIDAD
-            </Typography>
-            <Typography
-              component="h1"
-              sx={{
-                maxWidth: 920,
-                fontSize: { xs: "3rem", sm: "5rem", lg: "7.5rem" },
-                lineHeight: 0.96,
-              }}
-            >
-              Encuentra historias para vivir cerca de ti.
-            </Typography>
-            <Typography component="p" sx={{ maxWidth: 680, color: "#48635b" }}>
-              Explora eventos, museos, espacios naturales y experiencias culturales de tu ciudad.
-            </Typography>
-            <LocationAutocomplete />
-          </PageContainer>
-        </Box>
-        <Box component="section" sx={{ bgcolor: "#fffdf8", py: { xs: 6, md: 11 } }}>
-          <PageContainer>
-            <Typography component="h2" variant="h4" sx={{ mb: 3 }}>
-              Explora la plataforma
-            </Typography>
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", md: "repeat(3, minmax(0, 1fr))" },
-                gap: 2.5,
-              }}
-            >
-              <ExploreLink
-                href="/eventos"
-                icon={<CalendarDays size={28} />}
-                title="Eventos próximos"
-                description="Descubre qué hacer y vive nuevas experiencias."
-                action="Ver agenda"
-              />
-              <ExploreLink
-                href="/lugares"
-                icon={<MapPin size={28} />}
-                title="Lugares destacados"
-                description="Encuentra museos, parques y espacios para visitar."
-                action="Ver lugares"
-              />
-              <ExploreLink
-                href="/categorias/museos"
-                icon={<Tags size={28} />}
-                title="Categorías"
-                description="Explora la cultura por tus intereses."
-                action="Explorar categorías"
-              />
-            </Box>
-          </PageContainer>
-        </Box>
-      </main>
-    </>
-  );
-}
+import { LocationAutocomplete } from "@/components/public/location-autocomplete";
+import { CatalogCard, CatalogGrid } from "@/components/public/catalog";
+import { eventService } from "@/lib/services/event.service";
+import { placeService } from "@/lib/services/place.service";
+import styles from "./home.module.css";
 
-function ExploreLink({
-  href,
-  icon,
-  title,
-  description,
-  action,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  action: string;
-}) {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const from = new Date();
+  const [events, places] = await Promise.all([
+    eventService.list({ page: 1, pageSize: 3, sort: "upcoming" }),
+    placeService.list({ page: 1, pageSize: 3, sort: "newest" }),
+  ]);
   return (
-    <CardActionArea
-      component={NextLinkAdapter}
-      href={href}
-      sx={{
-        height: "100%",
-        p: 3,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "flex-start",
-        border: "1px solid #e3e8e2",
-        borderRadius: 2,
-        bgcolor: "background.paper",
-      }}
-    >
-      <Box sx={{ p: 0.75, mb: 1.5, color: "primary.main", bgcolor: "#fff1e8", borderRadius: 1 }}>
-        {icon}
-      </Box>
-      <Typography component="h3" variant="h6">
-        {title}
-      </Typography>
-      <Typography component="p" color="text.secondary">
-        {description}
-      </Typography>
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 0.75,
-          mt: "auto",
-          pt: 2,
-          color: "primary.main",
-          fontWeight: 700,
-        }}
-      >
-        {action} <ArrowRight size={17} />
-      </Box>
-    </CardActionArea>
+    <main>
+      <PageContainer>
+        <section className={styles.hero}>
+          <div className={styles.intro}>
+            <p className={styles.kicker}>Cultura, turismo y comunidad</p>
+            <h1>
+              Encuentra historias para vivir <em>cerca de ti.</em>
+            </h1>
+            <p>
+              Explora eventos, museos, espacios naturales y experiencias culturales de tu ciudad.
+            </p>
+            <LocationAutocomplete />
+            <Link className={styles.link} href="/categorias">
+              <Shapes size={18} aria-hidden />
+              Explorar categorías <ArrowRight size={17} aria-hidden />
+            </Link>
+          </div>
+          <Image
+            className={styles.landscape}
+            src="/illustrations/valle.svg"
+            width={720}
+            height={470}
+            alt=""
+            preload
+            unoptimized
+          />
+        </section>
+      </PageContainer>
+      <div className={styles.agenda}>
+        <PageContainer>
+          <section aria-labelledby="agenda">
+            <div className={styles.title}>
+              <h2 id="agenda">
+                <CalendarDays aria-hidden />
+                Próximos eventos
+              </h2>
+              <Link className={styles.link} href="/eventos">
+                Ver agenda <ArrowRight size={18} aria-hidden />
+              </Link>
+            </div>
+            <CatalogGrid>
+              {events.data.map((event) => (
+                <CatalogCard key={event.id} item={event} from={from} heading="h3" />
+              ))}
+            </CatalogGrid>
+            {!events.data.length && (
+              <p>
+                Aún no hay eventos programados. Mientras tanto, descubre los lugares de la ciudad.
+              </p>
+            )}
+          </section>
+          {places.data.length > 0 && (
+            <section aria-labelledby="places">
+              <div className={styles.title}>
+                <h2 id="places">
+                  <Compass aria-hidden />
+                  Lugares para descubrir
+                </h2>
+                <Link className={styles.link} href="/lugares">
+                  Ver lugares <ArrowRight size={18} aria-hidden />
+                </Link>
+              </div>
+              <CatalogGrid>
+                {places.data.map((place) => (
+                  <CatalogCard key={place.id} item={place} heading="h3" />
+                ))}
+              </CatalogGrid>
+            </section>
+          )}
+        </PageContainer>
+      </div>
+    </main>
   );
 }

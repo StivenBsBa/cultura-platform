@@ -3,8 +3,8 @@ import { useState } from "react";
 import { UserProfileModal } from "@/components/profile/user-profile-modal";
 import { EntityCard, EntityGrid, StatusBadge } from "@/components/ui/entity-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchInput } from "@/components/ui/search-input";
-import { Avatar, Box, Paper, Typography } from "@mui/material";
+import { useRouter } from "next/navigation";
+import { Avatar, Paper, Typography } from "@mui/material";
 type User = {
   id: string;
   name: string;
@@ -16,29 +16,21 @@ type User = {
 export function UsersTable({ initial }: { initial: User[] }) {
   const [users, setUsers] = useState(initial);
   const [selected, setSelected] = useState<User | null>(null);
-  const [query, setQuery] = useState("");
-  const visible = users.filter((user) =>
-    `${user.name} ${user.email}`.toLowerCase().includes(query.toLowerCase()),
-  );
+  const router = useRouter();
   return (
     <Paper component="section" sx={{ p: 2.5, borderRadius: 1.5, boxShadow: 1 }}>
-      <Box sx={{ display: "flex", mb: 1.5 }}>
-        <SearchInput
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar por nombre o email"
-          aria-label="Buscar usuarios"
-        />
-      </Box>
       <EntityGrid>
-        {visible.map((user) => (
+        {users.map((user) => (
           <EntityCard
             key={user.id}
             role="button"
             tabIndex={0}
             onClick={() => setSelected(user)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") setSelected(user);
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelected(user);
+              }
             }}
           >
             <Avatar
@@ -52,17 +44,25 @@ export function UsersTable({ initial }: { initial: User[] }) {
               {user.name}
             </Typography>
             <Typography className="entity-card-summary">{user.email}</Typography>
-            <StatusBadge>{user.role}</StatusBadge>
+            <StatusBadge>
+              {{
+                USER: "Usuario",
+                CREATOR: "Creador",
+                MODERATOR: "Moderador",
+                ADMIN: "Administrador",
+              }[user.role] ?? user.role}
+            </StatusBadge>
             <Typography className="entity-card-meta">
               Registro:{" "}
-              {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(
-                new Date(user.createdAt),
-              )}
+              {new Intl.DateTimeFormat("es-CO", {
+                dateStyle: "medium",
+                timeZone: "America/Bogota",
+              }).format(new Date(user.createdAt))}
             </Typography>
           </EntityCard>
         ))}
       </EntityGrid>
-      {visible.length === 0 && (
+      {users.length === 0 && (
         <EmptyState>No hay usuarios que coincidan con la búsqueda.</EmptyState>
       )}
       {selected && (
@@ -75,10 +75,12 @@ export function UsersTable({ initial }: { initial: User[] }) {
           onSaved={(updated) => {
             setUsers((current) => current.map((item) => (item.id === updated.id ? updated : item)));
             setSelected(updated);
+            router.refresh();
           }}
           onDeleted={(id) => {
             setUsers((current) => current.filter((item) => item.id !== id));
             setSelected(null);
+            router.refresh();
           }}
         />
       )}

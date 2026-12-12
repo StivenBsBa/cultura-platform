@@ -1,3 +1,4 @@
+import { eventInputToIso, formatEventInput } from "@/lib/utils/event-time";
 import { ContentStatus, Role } from "@/generated/prisma/client";
 import {
   eventCreateSchema,
@@ -7,6 +8,23 @@ import {
 import { placeQuerySchema, placeUpdateSchema } from "@/lib/validations/place.schema";
 import { adminUserUpdateSchema, registerSchema } from "@/lib/validations/user.schema";
 describe("validations", () => {
+  it("conserva la hora local del evento al crear y editar en Bogotá", () => {
+    const start = eventInputToIso("2027-06-20T12:00", "America/Bogota");
+    expect(start).toBe("2027-06-20T17:00:00.000Z");
+    expect(formatEventInput(start, "America/Bogota")).toBe("2027-06-20T12:00");
+    expect(() => eventInputToIso("2027-03-14T02:30", "America/New_York")).toThrow();
+  });
+  it("interpreta el filtro de eventos gratuitos sin convertir false en true", () => {
+    expect(eventQuerySchema.parse({ free: "true" }).free).toBe(true);
+    expect(eventQuerySchema.parse({ free: "false" }).free).toBe(false);
+    expect(eventQuerySchema.safeParse({ free: "unknown" }).success).toBe(false);
+  });
+  it("distingue omitir categorías de eliminarlas en PATCH", () => {
+    expect(eventUpdateSchema.parse({ status: "PUBLISHED" }).categoryIds).toBeUndefined();
+    expect(placeUpdateSchema.parse({ name: "Lugar editado" }).categoryIds).toBeUndefined();
+    expect(eventUpdateSchema.parse({ categoryIds: [] }).categoryIds).toEqual([]);
+    expect(placeUpdateSchema.parse({ categoryIds: [] }).categoryIds).toEqual([]);
+  });
   it("limita coordenadas", () =>
     expect(placeQuerySchema.safeParse({ lat: 100, lng: 0 }).success).toBe(false));
   it("rechaza filtros de estado en listados públicos", () => {

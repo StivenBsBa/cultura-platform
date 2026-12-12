@@ -1,6 +1,7 @@
 import { CategoryScope, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 export const categoryRepository = {
+  count: () => prisma.category.count(),
   list: (scope?: CategoryScope) =>
     prisma.category.findMany({
       where: scope ? { OR: [{ scope }, { scope: CategoryScope.BOTH }] } : undefined,

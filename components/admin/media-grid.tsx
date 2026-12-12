@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MediaDeleteButton } from "@/components/admin/media-delete-button";
 import { ImageUploader } from "@/components/admin/image-uploader";
-import { EntityCard, EntityGrid, StatusBadge } from "@/components/ui/entity-card";
+import { EntityCard, EntityGrid } from "@/components/ui/entity-card";
 import { DetailModal } from "@/components/ui/detail-modal";
+import { SearchInput } from "@/components/ui/search-input";
 import { Input } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import { ActionGroup } from "@/components/ui/entity-card";
@@ -16,7 +17,6 @@ type Media = {
   id: string;
   url: string;
   alt: string | null;
-  provider: string;
   createdAt: string;
   owner: { name: string; email: string };
 };
@@ -29,6 +29,25 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
   const [alt, setAlt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const [query, setQuery] = useState("");
+  const [missingAlt, setMissingAlt] = useState(false);
+  const term = query.trim().toLocaleLowerCase("es");
+  const visible = items.filter(
+    (item) =>
+      (!missingAlt || !item.alt?.trim()) &&
+      [item.alt, item.owner.name, item.owner.email].some((value) =>
+        value?.toLocaleLowerCase("es").includes(term),
+      ),
+  );
+
+  function closeDetails() {
+    if (busy) return;
+    setSelected(null);
+    setAlt("");
+    setEditing(false);
+    setError("");
+  }
 
   async function saveAlt() {
     if (!selected) return;
@@ -60,20 +79,53 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
         </Box>
         <ImageUploader kind="CATEGORY" onUploaded={() => router.refresh()} />
       </Paper>
-      {items.length === 0 && <EmptyState>Todavía no hay imágenes.</EmptyState>}
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2, my: 2 }}>
+        <SearchInput
+          aria-label="Buscar imágenes"
+          placeholder="Descripción o propietario"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onClear={() => setQuery("")}
+        />
+        <Box
+          component="label"
+          sx={{ display: "flex", alignItems: "center", gap: 1, minHeight: 44 }}
+        >
+          <input
+            type="checkbox"
+            checked={missingAlt}
+            onChange={(event) => setMissingAlt(event.target.checked)}
+          />
+          Sin descripción
+        </Box>
+        <Typography role="status">
+          {visible.length} de {items.length} imágenes
+        </Typography>
+      </Box>
+      {visible.length === 0 && (
+        <EmptyState>
+          {items.length
+            ? "No hay imágenes que coincidan con los filtros."
+            : "Todavía no hay imágenes."}
+        </EmptyState>
+      )}
       <EntityGrid>
-        {items.map((item) => (
+        {visible.map((item) => (
           <EntityCard
             key={item.id}
             role="button"
             tabIndex={0}
             onClick={() => setSelected(item)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") setSelected(item);
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelected(item);
+              }
             }}
           >
             <Box
               component="img"
+              loading="lazy"
               src={item.url}
               alt=""
               sx={{
@@ -88,17 +140,17 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
             <Typography className="entity-card-summary">
               {item.owner.name || item.owner.email}
             </Typography>
-            <StatusBadge>{item.provider}</StatusBadge>
             <Typography className="entity-card-meta">
-              {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(
-                new Date(item.createdAt),
-              )}
+              {new Intl.DateTimeFormat("es-CO", {
+                dateStyle: "medium",
+                timeZone: "America/Bogota",
+              }).format(new Date(item.createdAt))}
             </Typography>
           </EntityCard>
         ))}
       </EntityGrid>
       {selected && (
-        <DetailModal title={selected.alt || "Imagen"} onClose={() => setSelected(null)}>
+        <DetailModal title={selected.alt || "Imagen"} onClose={closeDetails}>
           <Box
             component="img"
             src={selected.url}
@@ -113,6 +165,7 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
               Descripción
               <Input
                 autoFocus
+                disabled={busy}
                 maxLength={180}
                 value={alt}
                 onChange={(event) => setAlt(event.target.value)}
@@ -136,7 +189,10 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
                   variant="ghost"
                   type="button"
                   disabled={busy}
-                  onClick={() => setEditing(false)}
+                  onClick={() => {
+                    setEditing(false);
+                    setError("");
+                  }}
                 >
                   Cancelar
                 </Button>
@@ -156,15 +212,17 @@ export function MediaGrid({ initial }: { initial: Media[] }) {
                 Editar descripción
               </Button>
             )}
-            <MediaDeleteButton
-              id={selected.id}
-              name={selected.alt || "esta imagen"}
-              onDeleted={() => {
-                setItems((current) => current.filter((item) => item.id !== selected.id));
-                setSelected(null);
-              }}
-            />
-            <Button variant="ghost" type="button" onClick={() => setSelected(null)}>
+            {!editing && (
+              <MediaDeleteButton
+                id={selected.id}
+                name={selected.alt || "esta imagen"}
+                onDeleted={() => {
+                  setItems((current) => current.filter((item) => item.id !== selected.id));
+                  closeDetails();
+                }}
+              />
+            )}
+            <Button variant="ghost" type="button" onClick={closeDetails} disabled={busy}>
               Cerrar
             </Button>
           </ActionGroup>

@@ -1,4 +1,5 @@
-import { PlaceCard } from "@/components/places/place-card";
+import { CatalogCard, CatalogGrid } from "@/components/public/catalog";
+import Link from "next/link";
 import { placeService } from "@/lib/services/place.service";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
@@ -35,32 +36,52 @@ export default async function PlacesPage({
   return (
     <>
       <PageContainer component="main">
-        <Typography component="h1" variant="h3" sx={{ mb: 2 }}>
+        <Typography
+          component="h1"
+          variant="h3"
+          sx={{
+            mb: 3,
+            fontWeight: 700,
+            fontFamily: "Georgia,serif",
+            fontSize: "clamp(2rem,5vw,3.4rem)",
+            letterSpacing: "-.035em",
+          }}
+        >
           Lugares para descubrir
         </Typography>
         <Box
           component="form"
-          sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 4 }}
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "minmax(0,1fr) auto" },
+            alignItems: "center",
+            gap: 1,
+            mb: 4,
+          }}
         >
+          {query.cityId && <input type="hidden" name="cityId" value={query.cityId} />}
           <SearchInput
             name="search"
             defaultValue={query.search}
             placeholder="Busca un lugar"
             aria-label="Buscar lugares"
           />
-          <Button type="submit">Buscar</Button>
+          <Button type="submit" sx={{ minHeight: 44 }}>
+            Buscar
+          </Button>
         </Box>
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-            gap: 2,
-          }}
-        >
-          {data.map((place) => (
-            <PlaceCard key={place.id} place={place} />
+        {(query.search || query.cityId || nearby) && (
+          <Box sx={{ mb: 2 }}>
+            <Link href="/lugares">
+              <strong>Limpiar filtros</strong>
+            </Link>
+          </Box>
+        )}
+        <CatalogGrid>
+          {data.map((item) => (
+            <CatalogCard key={item.id} item={item} />
           ))}
-        </Box>
+        </CatalogGrid>
         {data.length === 0 && (
           <EmptyState>No hay lugares que coincidan con la búsqueda.</EmptyState>
         )}

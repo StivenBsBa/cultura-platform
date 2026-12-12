@@ -1,3 +1,8 @@
+import { CatalogDetailHeader } from "@/components/public/catalog";
+import Link from "next/link";
+import { FavoriteButton } from "@/components/favorite-button";
+import { currentActor } from "@/lib/auth/session";
+import { favoriteService } from "@/lib/services/favorite.service";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { placeService } from "@/lib/services/place.service";
@@ -37,26 +42,32 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
       addressLocality: place.city.name,
     },
   };
+  const actor = await currentActor();
+  const saved = actor ? await favoriteService.has(actor.id, "place", place.id) : false;
   return (
     <PageContainer component="main">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: cleanJson(jsonLd) }} />
-      <Typography component="p" color="text.secondary">
-        {place.city.name}, {place.city.region.country.name}
-      </Typography>
-      <Typography component="h1" variant="h3">
-        {place.name}
-      </Typography>
-      {place.coverMedia?.url && (
-        <Box
-          component="img"
-          src={place.coverMedia.url}
-          alt=""
-          sx={{ width: "100%", maxHeight: 448, objectFit: "cover", borderRadius: 2 }}
-        />
-      )}
-      <Typography component="p">{place.summary ?? ""}</Typography>
-      <RichTextRenderer content={place.content as never} />
-      <Typography component="p">{place.address}</Typography>
+      <Box sx={{ mb: 3, color: "secondary.main", fontWeight: 700 }}>
+        <Link href="/lugares">← Ver lugares</Link>
+      </Box>
+      <CatalogDetailHeader
+        item={place}
+        city={place.city.name + ", " + place.city.region.country.name}
+      >
+        <Typography component="p">{place.address}</Typography>
+        <FavoriteButton type="place" targetId={place.id} saved={saved} />
+      </CatalogDetailHeader>
+      <Box
+        sx={{
+          maxWidth: 840,
+          overflowWrap: "anywhere",
+          "& > p": { mb: 1.5 },
+          "& > section": { mt: 3 },
+        }}
+      >
+        <Typography component="p">{place.summary ?? ""}</Typography>
+        <RichTextRenderer content={place.content as never} />
+      </Box>
     </PageContainer>
   );
 }

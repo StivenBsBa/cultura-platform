@@ -12,3 +12,13 @@ coverage
 
 *.log
 npm-debug.log*
+
+# Local tooling and generated output
+.agents
+.aws
+.claude
+.codex
+**/node_modules
+generated
+public/maplibre
+*.tsbuildinfo

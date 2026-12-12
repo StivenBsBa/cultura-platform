@@ -22,7 +22,16 @@ export default async function ManagedEventsPage() {
 
   return (
     <PageContainer component="main">
-      <Typography component="h1" variant="h3">
+      <Typography
+        component="h1"
+        variant="h3"
+        sx={{
+          fontFamily: "Georgia,serif",
+          fontWeight: 700,
+          fontSize: "clamp(2rem,4vw,3rem)",
+          mb: 1,
+        }}
+      >
         {actor.role === Role.ADMIN ? "Eventos" : "Mis eventos"}
       </Typography>
       <Typography component="p" color="text.secondary">
@@ -30,7 +39,11 @@ export default async function ManagedEventsPage() {
           ? "Gestión y revisión de contenido."
           : "Tus borradores y propuestas aparecen aquí."}
       </Typography>
-      <Button component={NextLinkAdapter} href="/dashboard/gestion/eventos/nuevo">
+      <Button
+        sx={{ my: 2, minHeight: 44 }}
+        component={NextLinkAdapter}
+        href="/dashboard/gestion/eventos/nuevo"
+      >
         Crear evento
       </Button>
       {events.length === 0 ? (

@@ -1,0 +1,6 @@
+name = "revisor_cambios"
+description = "Revisa regresiones en cambios de Cultura Platform."
+developer_instructions = """
+Lee y aplica docs/agents/revisor-cambios.md desde la raíz del repositorio.
+Amplía el contexto solo con las skills que correspondan a la tarea.
+"""

@@ -1,5 +1,6 @@
+import { ContentStatusChip } from "@/components/ui/entity-card";
 import type { ReactNode } from "react";
-import { Box, Chip, Divider, Paper, Typography } from "@mui/material";
+import { Box, Divider, Paper, Typography } from "@mui/material";
 import { CalendarDays, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
@@ -16,7 +17,7 @@ export function EventCard({
     coverMedia?: { url: string } | null;
     status?: string;
     place?: { name: string };
-    author?: { name: string | null; email: string };
+    author?: { name: string | null };
   };
   actions?: ReactNode;
 }) {
@@ -25,6 +26,7 @@ export function EventCard({
       component="article"
       variant="outlined"
       sx={{
+        overflowWrap: "anywhere",
         minWidth: 0,
         display: "grid",
         gridTemplateColumns: event.coverMedia?.url
@@ -60,21 +62,26 @@ export function EventCard({
         }}
       >
         <Box
-          sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            gap: 1,
+          }}
         >
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "secondary.main" }}>
             <CalendarDays size={17} aria-hidden="true" />
             <Typography variant="body2" color="text.secondary">
               {event.occurrences[0]?.startsAt
-                ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(
-                    event.occurrences[0].startsAt,
-                  )
+                ? new Intl.DateTimeFormat("es-CO", {
+                    dateStyle: "medium",
+                    timeZone: "America/Bogota",
+                  }).format(event.occurrences[0].startsAt)
                 : "Próximamente"}
             </Typography>
           </Box>
-          {event.status && (
-            <Chip label={event.status} size="small" color="secondary" variant="outlined" />
-          )}
+          {event.status && <ContentStatusChip status={event.status} />}
         </Box>
         <Typography component="h3" variant="h5" sx={{ m: 0, lineHeight: 1.25 }}>
           {event.name}
@@ -109,7 +116,7 @@ export function EventCard({
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
               <UserRound size={16} aria-hidden="true" />
               <Typography variant="body2" color="text.secondary" noWrap>
-                {event.author.name ?? event.author.email}
+                {event.author.name ?? "Autor"}
               </Typography>
             </Box>
           )}
@@ -120,6 +127,7 @@ export function EventCard({
           p: 2.5,
           display: "flex",
           flexDirection: { xs: "row", sm: "column" },
+          flexWrap: "wrap",
           justifyContent: "space-between",
           alignItems: { xs: "center", sm: "stretch" },
           gap: 2,
@@ -138,7 +146,13 @@ export function EventCard({
             color="text.primary"
             sx={{ m: 0, fontWeight: 700 }}
           >
-            ${event.price.toString()}
+            {Number(event.price) === 0
+              ? "Entrada libre"
+              : new Intl.NumberFormat("es-CO", {
+                  style: "currency",
+                  currency: "COP",
+                  minimumFractionDigits: 0,
+                }).format(Number(event.price))}
           </Typography>
         </Box>
         <Box

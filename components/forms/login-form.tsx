@@ -1,19 +1,24 @@
 "use client";
 import Link from "next/link";
+import { internalCallbackUrl } from "@/lib/auth/callback-url";
 import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box, IconButton, Typography } from "@mui/material";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input } from "@/components/ui/form-field";
-export function LoginForm() {
+type LoginDialog = { email?: string; onLogin: () => void; onRegister: () => void };
+export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const params = useSearchParams();
   const router = useRouter();
-  const passwordChanged = params.get("passwordChanged") === "1";
+  const callbackUrl = internalCallbackUrl(params.get("callbackUrl"));
+  const registered = dialog ? Boolean(dialog.email) : params.get("registered") === "1";
+  const passwordChanged = !dialog && params.get("passwordChanged") === "1";
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -26,12 +31,14 @@ export function LoginForm() {
         setError("Ingresa tu correo y contraseña.");
         return;
       }
-      const candidate = params.get("callbackUrl") ?? "";
-      const callbackUrl =
-        candidate.startsWith("/") && !candidate.startsWith("//") ? candidate : "/dashboard";
       const result = await signIn("credentials", { email, password, redirect: false, callbackUrl });
       if (!result?.ok) {
         setError("Correo o contraseña incorrectos.");
+        return;
+      }
+      if (dialog) {
+        if (formRef.current) dialog.onLogin();
+        else router.refresh();
         return;
       }
       router.replace(callbackUrl);
@@ -45,33 +52,50 @@ export function LoginForm() {
   return (
     <Box
       component="form"
+      ref={formRef}
       onSubmit={submit}
       sx={{
-        width: "min(100%, 420px)",
+        width: dialog ? "100%" : "min(100%, 420px)",
+        minWidth: 0,
         display: "grid",
         gap: 2,
-        p: 2.5,
+        p: dialog ? 0 : 2.5,
         bgcolor: "background.paper",
         borderRadius: 1.5,
-        boxShadow: 1,
+        boxShadow: dialog ? 0 : 1,
       }}
     >
-      <Typography component="h1" variant="h4">
-        Bienvenido nuevamente
-      </Typography>
+      {!dialog && (
+        <Typography component="h1" variant="h4">
+          Bienvenido nuevamente
+        </Typography>
+      )}
+      {registered && (
+        <Typography component="p" role="status">
+          Cuenta creada. Inicia sesión para continuar.
+        </Typography>
+      )}
       {passwordChanged && (
         <Typography component="p" role="status">
           Contraseña actualizada. Inicia sesión con tu nueva contraseña.
         </Typography>
       )}
       <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-        Email
-        <Input name="email" type="email" autoComplete="email" required />
+        Correo electrónico
+        <Input
+          name="email"
+          defaultValue={dialog?.email}
+          type="email"
+          autoComplete="username"
+          spellCheck={false}
+          required
+        />
       </Box>
-      <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-        Contraseña
+      <Box sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
+        <label htmlFor="login-password">Contraseña</label>
         <Box sx={{ display: "flex", minWidth: 0 }}>
           <Input
+            id="login-password"
             name="password"
             type={show ? "text" : "password"}
             autoComplete="current-password"
@@ -87,9 +111,23 @@ export function LoginForm() {
         </Box>
       </Box>
       {error && <FieldError>{error}</FieldError>}
-      <Button type="submit" loading={loading}>Ingresar</Button>
+      <Button type="submit" loading={loading}>
+        Ingresar
+      </Button>
       <Typography component="p" color="text.secondary">
-        ¿No tienes cuenta? <Link href="/registro">Registrarse</Link>
+        ¿No tienes cuenta?{" "}
+        {dialog ? (
+          <Button type="button" variant="ghost" disabled={loading} onClick={dialog.onRegister}>
+            Registrarse
+          </Button>
+        ) : (
+          <Link
+            href={{ pathname: "/registro", query: { callbackUrl } }}
+            style={{ textDecoration: "underline" }}
+          >
+            Registrarse
+          </Link>
+        )}
       </Typography>
     </Box>
   );

@@ -12,37 +12,32 @@ const publicUser = {
   mustChangePassword: true,
 } as const;
 export const userRepository = {
+  findSessionById: (id: string) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: { passwordHash: true, role: true, mustChangePassword: true },
+    }),
   findAuthByEmail: (email: string) =>
     prisma.user.findUnique({ where: { email }, select: { ...publicUser, passwordHash: true } }),
   findPublicById: (id: string) => prisma.user.findUnique({ where: { id }, select: publicUser }),
-  async profileStats(id: string) {
-    const [
-      events,
-      places,
-      eventFavorites,
-      placeFavorites,
-      publishedEvents,
-      publishedPlaces,
-      pendingEvents,
-      pendingPlaces,
-    ] = await Promise.all([
-      prisma.event.count({ where: { authorId: id } }),
-      prisma.place.count({ where: { authorId: id } }),
-      prisma.eventFavorite.count({ where: { userId: id } }),
-      prisma.placeFavorite.count({ where: { userId: id } }),
-      prisma.event.count({ where: { authorId: id, status: "PUBLISHED" } }),
-      prisma.place.count({ where: { authorId: id, status: "PUBLISHED" } }),
-      prisma.event.count({ where: { authorId: id, status: "PENDING_REVIEW" } }),
-      prisma.place.count({ where: { authorId: id, status: "PENDING_REVIEW" } }),
+  async profileStats(id: string, includeContent = true) {
+    const byAuthor = { authorId: id };
+    const [events, places, eventFavorites, placeFavorites] = await Promise.all([
+      includeContent ? prisma.event.groupBy({ by: ["status"], where: byAuthor, _count: true }) : [],
+      includeContent ? prisma.place.groupBy({ by: ["status"], where: byAuthor, _count: true }) : [],
+      prisma.eventFavorite.count({ where: { userId: id, event: { status: "PUBLISHED" } } }),
+      prisma.placeFavorite.count({ where: { userId: id, place: { status: "PUBLISHED" } } }),
     ]);
+    const total = (rows: typeof events) => rows.reduce((sum, row) => sum + row._count, 0);
+    const all = [...events, ...places];
     return {
-      events,
-      places,
+      events: total(events),
+      places: total(places),
       eventFavorites,
       placeFavorites,
       favorites: eventFavorites + placeFavorites,
-      published: publishedEvents + publishedPlaces,
-      pending: pendingEvents + pendingPlaces,
+      published: total(all.filter((row) => row.status === "PUBLISHED")),
+      pending: total(all.filter((row) => row.status === "PENDING_REVIEW")),
     };
   },
   create: (data: { name: string; email: string; passwordHash: string; role?: Role }) =>
@@ -52,7 +47,7 @@ export const userRepository = {
       skip,
       take,
       select: publicUser,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       where: {
         ...(excludeId ? { NOT: { id: excludeId } } : {}),
         ...(search

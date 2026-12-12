@@ -21,7 +21,16 @@ export default async function ManagedPlacesPage() {
 
   return (
     <PageContainer component="main">
-      <Typography component="h1" variant="h3">
+      <Typography
+        component="h1"
+        variant="h3"
+        sx={{
+          fontFamily: "Georgia,serif",
+          fontWeight: 700,
+          fontSize: "clamp(2rem,4vw,3rem)",
+          mb: 1,
+        }}
+      >
         {actor.role === Role.ADMIN ? "Lugares" : "Mis lugares"}
       </Typography>
       <Typography component="p" color="text.secondary">
@@ -29,7 +38,11 @@ export default async function ManagedPlacesPage() {
           ? "Gestión y revisión de contenido."
           : "Tus borradores y propuestas aparecen aquí."}
       </Typography>
-      <Button component={NextLinkAdapter} href="/dashboard/gestion/lugares/nuevo">
+      <Button
+        sx={{ my: 2, minHeight: 44 }}
+        component={NextLinkAdapter}
+        href="/dashboard/gestion/lugares/nuevo"
+      >
         Crear lugar
       </Button>
       {places.length === 0 ? (

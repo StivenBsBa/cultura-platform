@@ -149,7 +149,11 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" },
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "repeat(2, minmax(0, 1fr))",
+            xl: "repeat(3, minmax(0, 1fr))",
+          },
           gap: 2.5,
           mt: 2,
         }}
@@ -162,49 +166,117 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
             tabIndex={0}
             role="button"
             sx={{
-            minHeight: 214,
-            p: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            textAlign: "left",
-            color: "text.primary",
-            bgcolor: "background.paper",
-            borderColor: "#d9e1dc",
-            borderRadius: 1.5,
-            cursor: "pointer",
-            overflow: "hidden",
-            transition: "border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
-            "&:hover, &:focus-visible": {
-              borderColor: "secondary.main",
-              boxShadow: 2,
-              transform: "translateY(-2px)",
-            },
+              minHeight: 214,
+              p: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              textAlign: "left",
+              color: "text.primary",
+              bgcolor: "background.paper",
+              borderColor: "#d9e1dc",
+              borderRadius: 1.5,
+              cursor: "pointer",
+              overflow: "hidden",
+              transition: "border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
+              "&:hover, &:focus-visible": {
+                borderColor: "secondary.main",
+                boxShadow: 2,
+                transform: "translateY(-2px)",
+              },
             }}
             onClick={() => view(item)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") view(item);
             }}
           >
-            <Box sx={{ width: "100%", p: 2.25, display: "flex", flexDirection: "column", gap: 1.25, flex: 1 }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
-                <Box sx={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 1.25, bgcolor: "#edf4ef", color: "secondary.main" }}>
-                  {item.scope === "EVENT" ? <CalendarDays size={19} /> : item.scope === "PLACE" ? <MapPin size={19} /> : <Shapes size={19} />}
+            <Box
+              sx={{
+                width: "100%",
+                p: 2.25,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.25,
+                flex: 1,
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 1,
+                }}
+              >
+                <Box
+                  sx={{
+                    display: "grid",
+                    placeItems: "center",
+                    width: 38,
+                    height: 38,
+                    borderRadius: 1.25,
+                    bgcolor: "#edf4ef",
+                    color: "secondary.main",
+                  }}
+                >
+                  {item.scope === "EVENT" ? (
+                    <CalendarDays size={19} />
+                  ) : item.scope === "PLACE" ? (
+                    <MapPin size={19} />
+                  ) : (
+                    <Shapes size={19} />
+                  )}
                 </Box>
-                <Chip label={scopeLabel(item.scope)} size="small" color="secondary" variant="outlined" />
+                <Chip
+                  label={scopeLabel(item.scope)}
+                  size="small"
+                  color="secondary"
+                  variant="outlined"
+                />
               </Box>
-              <Typography component="h2" variant="h6" sx={{ m: 0 }}>{item.name}</Typography>
-              <Typography component="p" color="text.secondary" sx={{ m: 0, display: "-webkit-box", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>
+              <Typography component="h2" variant="h6" sx={{ m: 0 }}>
+                {item.name}
+              </Typography>
+              <Typography
+                component="p"
+                color="text.secondary"
+                sx={{
+                  m: 0,
+                  display: "-webkit-box",
+                  overflow: "hidden",
+                  WebkitBoxOrient: "vertical",
+                  WebkitLineClamp: 2,
+                }}
+              >
                 {item.description || "Explora contenidos culturales relacionados."}
               </Typography>
             </Box>
             <Divider flexItem />
             <Box
-              sx={{ width: "100%", px: 2.25, py: 1.5, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}
+              sx={{
+                width: "100%",
+                px: 2.25,
+                py: 1.5,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 1,
+              }}
               onClick={(event) => event.stopPropagation()}
             >
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>{item._count.events + item._count.places} relacionados</Typography>
-              <Button variant="ghost" size="sm" type="button" onClick={() => void remove(item)} aria-label={`Eliminar ${item.name}`} sx={{ color: "error.main" }}><Trash2 size={17} /></Button>
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                {item._count.events + item._count.places} relacionados
+              </Typography>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => void remove(item)}
+                aria-label={`Eliminar ${item.name}`}
+                sx={{ color: "error.main" }}
+              >
+                <Trash2 size={17} />
+              </Button>
             </Box>
           </Paper>
         ))}
@@ -266,7 +338,9 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
                 >
                   Cancelar
                 </Button>
-                <Button loading={busy}>Guardar</Button>
+                <Button type="submit" loading={busy}>
+                  Guardar
+                </Button>
               </ActionGroup>
             </Box>
           ) : (
@@ -294,9 +368,10 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
                 <dd>{draft._count.events + draft._count.places}</dd>
                 <dt>Creación</dt>
                 <dd>
-                  {new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).format(
-                    new Date(draft.createdAt),
-                  )}
+                  {new Intl.DateTimeFormat("es-CO", {
+                    dateStyle: "long",
+                    timeZone: "America/Bogota",
+                  }).format(new Date(draft.createdAt))}
                 </dd>
               </Box>
               <ActionGroup>

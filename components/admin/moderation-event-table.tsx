@@ -22,7 +22,7 @@ type EventRow = {
   price: string;
   capacity: number | null;
   createdAt: string;
-  author: { name: string | null; email: string };
+  author: { name: string | null };
   place: { name: string; city: { name: string } };
   categories: Array<{ category: { name: string } }>;
   occurrences: Array<{ startsAt: string; endsAt: string; timezone: string }>;
@@ -222,7 +222,7 @@ export function ModerationEventTable({ initial }: { initial: EventRow[] }) {
             </div>
             <div>
               <dt>Autor</dt>
-              <dd>{selected.author.name ?? selected.author.email}</dd>
+              <dd>{selected.author.name ?? "Autor"}</dd>
             </div>
             <div>
               <dt>Estado</dt>

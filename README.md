@@ -134,7 +134,7 @@ docker compose logs -f rustfs
 docker compose down
 ```
 
-PostgreSQL y Redis usan named volumes (`postgres_data`, `redis_data`). RustFS usa el bind mount configurado por `RUSTFS_DATA_DIR` hacia `/data`.
+PostgreSQL 18 con PostGIS 3.7 monta el volumen `postgres18_data` en `/var/lib/postgresql`. El volumen anterior `postgres_data` de PostgreSQL 17 se conserva y no se monta. Si existe, se puede localizar con `docker volume ls`. Redis usa el volumen `redis_data`. RustFS usa el bind mount configurado por `RUSTFS_DATA_DIR` hacia `/data`.
 
 > **Destructivo:** `docker compose down -v --remove-orphans` elimina named volumes de PostgreSQL y Redis. No borra automáticamente el bind mount de RustFS; respáldelo antes de borrarlo manualmente.
 

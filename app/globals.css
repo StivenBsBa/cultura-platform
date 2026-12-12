@@ -1,1 +1,28 @@
 @import "../components/editor/editor.css";
+
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1300;
+  background: white;
+  color: #153c32;
+  padding: 0.75rem;
+  transform: translateY(-150%);
+}
+.skip-link:focus {
+  transform: none;
+}
+html {
+  scroll-padding-top: 5rem;
+}
+@media (max-width: 999px) {
+  html {
+    scroll-padding-top: 7rem;
+  }
+}
+:where(a, button, [role="button"]):focus-visible {
+  outline: 3px solid #185fba;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px white;
+}

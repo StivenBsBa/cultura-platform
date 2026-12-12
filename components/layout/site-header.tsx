@@ -1,12 +1,10 @@
 import { Box, Link as MuiLink } from "@mui/material";
-import { currentActor } from "@/lib/auth/session";
 import { userRepository } from "@/lib/repositories/user.repository";
 import { PrimaryNav } from "./primary-nav";
 import { PageContainer } from "@/components/ui/page-container";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
-export async function SiteHeader() {
-  const actor = await currentActor();
-  const user = actor ? await userRepository.findPublicById(actor.id) : null;
+export async function SiteHeader({ userId }: { userId?: string }) {
+  const user = userId ? await userRepository.findPublicById(userId) : null;
   return (
     <Box
       component="header"
@@ -25,12 +23,12 @@ export async function SiteHeader() {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          gap: 4,
-          "@media (max-width:680px)": {
+          gap: 2,
+          "@media (max-width:999px)": {
             minHeight: 64,
-            alignItems: "flex-start",
-            gap: 1.5,
-            py: 1.5,
+
+            gap: 0.5,
+            pt: 1,
             flexWrap: "wrap",
           },
         }}
@@ -39,7 +37,13 @@ export async function SiteHeader() {
           component={NextLinkAdapter}
           href="/"
           underline="none"
-          sx={{ fontWeight: 800, fontSize: "1.45rem", whiteSpace: "nowrap", color: "inherit" }}
+          sx={{
+            fontWeight: 800,
+            fontSize: "1.35rem",
+            lineHeight: 1.1,
+            "@media (max-width:520px)": { fontSize: "1rem", maxWidth: 90 },
+            color: "inherit",
+          }}
         >
           Cultura Platform
         </MuiLink>

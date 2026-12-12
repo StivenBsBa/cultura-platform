@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 export const mediaRepository = {
+  count: () => prisma.mediaAsset.count(),
   list: () =>
     prisma.mediaAsset.findMany({
       orderBy: { createdAt: "desc" },

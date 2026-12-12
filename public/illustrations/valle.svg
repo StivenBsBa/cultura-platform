@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 470">
+ <defs>
+  <clipPath id="valley"><path d="M27 437Q-7 250 110 176Q197 127 241 77C350-36 520 5 565 89Q715 151 689 437Z"/></clipPath>
+  <pattern id="town" width="62" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(-10)">
+   <path fill="#f2a653" d="M2 14V3h18v11zm41 15V18h13v11z"/>
+   <path fill="#f8dda1" d="M22 30V15h17v15zM48 9V2h9v7z"/>
+   <path fill="#bf542d" d="M3 29V17h11v12zm23-18V5h10v6z"/>
+   <path fill="#24544d" d="M9 9h5v5H9zm18 11h3v5h-3zm6 0h3v5h-3z"/>
+  </pattern>
+  <pattern id="tiles" width="8" height="12" patternUnits="userSpaceOnUse" patternTransform="skewX(-20)"><rect width="8" height="12" fill="#c74424"/><path stroke="#f58344" stroke-width="3" d="M3 0v12"/></pattern>
+  <g id="car">
+   <path d="M-10 -21h20M0 -21V0" stroke="#123934" stroke-width="5" stroke-linecap="round"/>
+   <rect x="-30" y="-2" width="60" height="47" rx="12" fill="#193f3d"/>
+   <rect x="-27" y="0" width="54" height="42" rx="10" fill="#f8ad38"/>
+   <path fill="#ed5930" d="M-27 25h54v7Q27 42 17 42h-34Q-27 42-27 32z"/>
+   <path fill="#193f3d" d="M-24 21l2-14h14v14zm20 0V7h14v14zm18 0V7h7l3 14z"/>
+   <path fill="#fff1bc" d="M-23 17l1-10h10zm20-3V7h9z"/>
+  </g>
+  <g id="palm">
+   <path fill="#163f37" d="M-4 168Q9 71 0 0Q18 54 7 169Z"/>
+   <path fill="#165242" d="M0 1Q-40-59-87 7L-57-9l-3 10 14-13-3 9 15-7Q-5-6 0 1M0 1Q-18-69 31-79L11-51l9 1-14 10 7-1-8 13ZM0 1Q40-60 84-12l-35-8 5 7-15-6 6 7-18-4ZM0 1Q-62-8-56 55l14-24 2 8 7-19 2 8z"/>
+   <path fill="#0f3835" d="M0 1Q57-12 67 45L43 21l4 12-17-18 3 10ZM0 1Q-33 18-13 69l3-33 6 4-2-13 6 5zM0 1Q-42-11-44-56l19 17-2-10 16 20z"/>
+  </g>
+  <g id="window"><path fill="#14413e" d="M0 53V14a13 13 0 0 1 26 0v39z"/><path stroke="#ef9946" stroke-width="3" d="M-3 17h32M13 0v52M-3 53h32"/></g>
+  <g id="leaf"><path d="M0 0Q-60-53-22-133Q23-80 0 0" fill="#246452"/><path d="M0 0L-22-123" stroke="#e4b245" stroke-width="2"/></g>
+  <filter id="grain"><feTurbulence baseFrequency=".58" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <g clip-path="url(#valley)">
+  <rect width="720" height="440" fill="#f9dfaa"/>
+  <circle cx="432" cy="142" r="108" fill="#fb7841"/>
+  <path fill="#fff3d5" d="M130 124q6-14 48-14 43-63 87-10 62-13 65 24zM459 151q14-18 57-15 33-43 75-7 41-5 65 22z"/>
+  <path fill="#e59b59" d="M0 300L160 177 244 214 313 168 381 205 460 159 610 238 720 170V450H0Z"/>
+  <path fill="#8ea466" d="M0 173L148 151Q230 168 292 214T417 247L558 189 720 111V449H0Z"/>
+  <path fill="#38796b" d="M0 158Q79 117 195 213T411 276L580 214 720 125V445H0Z"/>
+  <path fill="#185247" d="M0 211Q163 226 225 270T382 283L466 238Q570 227 720 151V442H0Z"/>
+  <path fill="url(#town)" d="M0 258l92-48 211 99 191-66 63-7 172-58v213H0Z"/>
+  <path fill="#123c34" d="M40 328Q122 261 212 338L430 303l275-57v198H0Z"/>
+  <path d="M0 49Q284 260 720 46" fill="none" stroke="#183d38" stroke-width="3"/>
+  <use href="#car" transform="translate(259 195) scale(.93)"/>
+  <use href="#car" transform="translate(528 148) scale(.64)"/>
+  <use href="#palm" transform="translate(138 208) scale(.85)"/>
+  <use href="#palm" transform="translate(581 232) scale(.6)"/>
+  <path fill="#eb692d" d="M111 339l103-63 93 48v120H111Z"/>
+  <path fill="#ffbc43" d="M122 345l92-50v147h-92z"/>
+  <path fill="#a94227" d="M96 343l116-79 107 62-13 6-94-50-107 71z"/>
+  <use href="#window" x="154" y="355"/><use href="#window" x="237" y="332"/>
+  <path fill="#ffda83" d="M367 445V301h229v144z"/>
+  <path fill="url(#tiles)" d="M334 310l33-46h223l38 46z"/>
+  <path fill="#8e3824" d="M350 309h261v9H350z"/>
+  <use href="#window" x="409" y="335"/><use href="#window" x="458" y="335"/><use href="#window" x="507" y="335"/>
+  <path stroke="#16716a" stroke-width="11" d="M391 397H575M391 369H575"/>
+  <path stroke="#16716a" stroke-width="4" stroke-dasharray="4 9" d="M392 383H578" transform="translate(0 0)" style="stroke-width:26"/>
+  <path fill="#fef0ca" d="M232 440V342h37v-76h58v56l42-37 47 43v112z"/>
+  <path fill="#df582a" d="M259 268l39-60 39 60zM321 322l49-53 63 57-7 6-56-41-42 40z"/>
+  <path stroke="#183d38" stroke-width="4" d="M298 215v-22m-8 9h16"/>
+  <use href="#window" transform="translate(286 274) scale(.88)"/>
+  <circle cx="370" cy="328" r="13" fill="#b64422"/><circle cx="370" cy="328" r="8" fill="#15463e"/>
+  <path fill="#b64422" d="M342 441v-56a28 28 0 0 1 56 0v56Z"/>
+  <path fill="#123c34" d="M350 441v-54a20 20 0 0 1 40 0v54Z"/>
+  <path d="M276 334h49m-50 10h50" stroke="#ef9646" stroke-width="5"/>
+  <path fill="#123c34" d="M0 437v-56q80-41 160 12 50-35 88 10 42-3 59 34Zm390 0q30-48 104-24 54-68 136-19l90-66v109z"/>
+  <rect width="720" height="440" filter="url(#grain)" opacity=".19" style="mix-blend-mode:multiply"/>
+ </g>
+ <use href="#palm" transform="translate(623 162) rotate(8) scale(1.38)"/>
+ <g transform="translate(112 436)"><use href="#leaf" transform="rotate(-48) scale(.84)"/><use href="#leaf" transform="rotate(-15) scale(1.14)"/><use href="#leaf" transform="rotate(38) scale(.77)"/><use href="#leaf" transform="rotate(72) scale(.58)"/></g>
+ <g transform="translate(610 437)"><use href="#leaf" transform="rotate(52) scale(1.3)"/><use href="#leaf" transform="rotate(27)"/><use href="#leaf" transform="rotate(-23) scale(.8)"/><use href="#leaf" transform="rotate(-55) scale(.57)"/></g>
+ <path fill="#ef6939" d="M113 369q-1-49 32-75l-10 32 20-9zM588 399q-13-56-55-64l24 27-27-3z"/>
+ <path fill="none" stroke="#163f37" stroke-width="4" stroke-linecap="round" d="M174 53q19-3 25 10 3-14 21-19m14 30q11-3 16 6 3-9 15-13m178 14q13-3 19 8 4-13 18-14"/>
+</svg>

@@ -2,6 +2,19 @@ import { prisma } from "@/lib/db/prisma";
 import { ContentStatus } from "@/generated/prisma/client";
 
 export const favoriteRepository = {
+  async has(userId: string, type: "event" | "place", targetId: string) {
+    return Boolean(
+      type === "event"
+        ? await prisma.eventFavorite.findUnique({
+            where: { userId_eventId: { userId, eventId: targetId } },
+            select: { eventId: true },
+          })
+        : await prisma.placeFavorite.findUnique({
+            where: { userId_placeId: { userId, placeId: targetId } },
+            select: { placeId: true },
+          }),
+    );
+  },
   list: (userId: string) =>
     Promise.all([
       prisma.eventFavorite.findMany({
@@ -42,7 +55,7 @@ export const favoriteRepository = {
       update: {},
     }),
   removeEvent: (userId: string, eventId: string) =>
-    prisma.eventFavorite.delete({ where: { userId_eventId: { userId, eventId } } }),
+    prisma.eventFavorite.deleteMany({ where: { userId, eventId } }),
   removePlace: (userId: string, placeId: string) =>
-    prisma.placeFavorite.delete({ where: { userId_placeId: { userId, placeId } } }),
+    prisma.placeFavorite.deleteMany({ where: { userId, placeId } }),
 };

@@ -17,6 +17,32 @@ export function EntityGrid({ children }: { children: ReactNode }) {
   );
 }
 
+export function ContentStatusChip({ status }: { status: string }) {
+  const labels: Record<string, string> = {
+    DRAFT: "Borrador",
+    PENDING_REVIEW: "En revisión",
+    PUBLISHED: "Publicado",
+    REJECTED: "Rechazado",
+    ARCHIVED: "Archivado",
+  };
+  return (
+    <Chip
+      label={labels[status] ?? status}
+      size="small"
+      color={
+        status === "PUBLISHED"
+          ? "secondary"
+          : status === "REJECTED"
+            ? "error"
+            : status === "PENDING_REVIEW"
+              ? "warning"
+              : "default"
+      }
+      variant="outlined"
+    />
+  );
+}
+
 export function ContentCardGrid({ children }: { children: ReactNode }) {
   return (
     <Box

@@ -43,6 +43,7 @@ export function ForcedPasswordChangeModal() {
   return (
     <Dialog
       open
+      aria-labelledby="forced-password-title"
       onClose={() => {}}
       maxWidth={false}
       slotProps={{ paper: { sx: { width: "min(100% - 2rem, 520px)", p: 1 } } }}

@@ -1,4 +1,5 @@
-FROM node:24-bookworm-slim AS base
+# syntax=docker/dockerfile:1
+FROM node:24.22.3-bookworm-slim AS base
 
 WORKDIR /app
 
@@ -20,7 +21,7 @@ FROM base AS deps
 
 COPY package*.json ./
 
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 
 FROM base AS builder
@@ -40,24 +41,36 @@ RUN DATABASE_URL="postgresql://cultura:cultura@postgres:5432/cultura_platform?sc
 
 FROM base AS bootstrap
 
-COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json ./
 
-COPY --chown=cultura:cultura package*.json ./
+# Mantiene las versiones del lockfile principal y conserva solo el árbol del seed y Prisma CLI.
+RUN --mount=type=cache,target=/root/.npm <<'SH'
+set -eu
+node <<'JS'
+const fs = require("node:fs");
+const { packages } = require("./package-lock.json");
+const names = ["@prisma/adapter-pg", "@prisma/client", "argon2", "dotenv", "pg", "prisma", "tsx"];
+const dependencies = Object.fromEntries(
+  names.map((name) => [name, packages["node_modules/" + name].version]),
+);
+fs.writeFileSync("package.json", JSON.stringify({
+  name: "cultura-platform-bootstrap",
+  overrides: require("./package.json").overrides,
+  private: true,
+  dependencies,
+}));
+JS
+npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund
+npm ci --omit=dev --no-audit --no-fund
+SH
 
 COPY --chown=cultura:cultura prisma ./prisma
-
-COPY --chown=cultura:cultura scripts ./scripts
-
-COPY --chown=cultura:cultura lib ./lib
-
-COPY --chown=cultura:cultura tsconfig.json ./
-
-COPY --chown=cultura:cultura prisma.config.ts ./
-
-RUN chmod +x scripts/docker-bootstrap.sh
+COPY --chown=cultura:cultura lib/auth/password.ts ./lib/auth/password.ts
+COPY --chown=cultura:cultura prisma.config.ts tsconfig.json ./
+COPY --chmod=755 --chown=cultura:cultura scripts/docker-bootstrap.sh ./scripts/docker-bootstrap.sh
 
 RUN DATABASE_URL="postgresql://cultura:cultura@postgres:5432/cultura_platform?schema=public" \
-  npm run db:generate
+  ./node_modules/.bin/prisma generate
 
 USER cultura
 

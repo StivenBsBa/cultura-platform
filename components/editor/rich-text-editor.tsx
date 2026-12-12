@@ -1,7 +1,6 @@
 "use client";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Paper, Typography } from "@mui/material";
@@ -25,9 +24,11 @@ const MediaImage = Image.extend({
 export function RichTextEditor({
   initialContent,
   onChange,
+  onUploading,
   kind = "EVENT",
 }: {
   initialContent?: object | null;
+  onUploading?: (active: boolean) => void;
   onChange: (content: object) => void;
   kind?: "EVENT" | "PLACE";
 }) {
@@ -36,8 +37,7 @@ export function RichTextEditor({
   const [error, setError] = useState("");
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      Link.configure({ openOnClick: false }),
+      StarterKit.configure({ link: { openOnClick: false } }),
       MediaImage.configure({ allowBase64: false }),
     ],
     content: initialContent
@@ -47,7 +47,8 @@ export function RichTextEditor({
     onUpdate: ({ editor: instance }) => onChange(richTextForStorage(instance.getJSON())),
   });
   useEffect(() => {
-    if (editor && initialContent) editor.commands.setContent(richTextForEditor(initialContent));
+    if (editor && initialContent)
+      editor.commands.setContent(richTextForEditor(initialContent), { emitUpdate: false });
   }, [editor, initialContent]);
   if (!editor)
     return (
@@ -66,6 +67,7 @@ export function RichTextEditor({
       return;
     }
     setUploading(true);
+    onUploading?.(true);
     setError("");
     try {
       const presignResponse = await fetch("/api/v1/uploads/presign", {
@@ -104,6 +106,7 @@ export function RichTextEditor({
       setError(error instanceof Error ? error.message : "No fue posible subir la imagen.");
     } finally {
       setUploading(false);
+      onUploading?.(false);
     }
   }
   return (

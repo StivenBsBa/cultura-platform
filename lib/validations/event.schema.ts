@@ -10,6 +10,7 @@ export const occurrenceSchema = z
     timezone: z.string().min(3).max(64),
   })
   .refine(({ startsAt, endsAt }) => endsAt > startsAt, "endsAt must be after startsAt");
+const categoryIdsSchema = z.array(z.string().cuid()).max(8);
 const contentSchema = z.record(z.string(), z.unknown()).optional().nullable();
 export const eventCreateSchema = z.object({
   name: z.string().trim().min(3).max(180),
@@ -26,13 +27,14 @@ export const eventCreateSchema = z.object({
   price: z.coerce.number().min(0).max(99_999_999),
   capacity: z.coerce.number().int().positive().optional(),
   placeId: z.string().cuid(),
-  categoryIds: z.array(z.string().cuid()).max(8).default([]),
+  categoryIds: categoryIdsSchema.default([]),
   occurrences: z.array(occurrenceSchema).min(1).max(50),
   status: z.nativeEnum(ContentStatus).optional(),
 });
-export const eventUpdateSchema = eventCreateSchema
-  .partial()
-  .extend({ status: z.nativeEnum(ContentStatus).optional() });
+export const eventUpdateSchema = eventCreateSchema.partial().extend({
+  status: z.nativeEnum(ContentStatus).optional(),
+  categoryIds: categoryIdsSchema.optional(),
+});
 export const eventQuerySchema = paginationSchema
   .extend({
     search: z.string().trim().max(120).optional(),
@@ -41,7 +43,10 @@ export const eventQuerySchema = paginationSchema
     startsFrom: z.coerce.date().optional(),
     startsTo: z.coerce.date().optional(),
     period: z.enum(["today", "weekend", "next_7_days"]).optional(),
-    free: z.coerce.boolean().optional(),
+    free: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
     minPrice: z.coerce.number().min(0).optional(),
     maxPrice: z.coerce.number().min(0).optional(),
     sort: z.enum(["upcoming", "newest", "price_asc", "price_desc"]).default("upcoming"),

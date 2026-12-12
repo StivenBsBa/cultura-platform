@@ -1,7 +1,7 @@
 import { Box, Link as MuiLink } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
-export function SiteFooter() {
+export function SiteFooter({ signedIn }: { signedIn: boolean }) {
   return (
     <Box component="footer" sx={{ bgcolor: "#153c32", color: "#e9f1eb" }}>
       <PageContainer sx={{ pt: 8, pb: 2.5 }}>
@@ -29,11 +29,17 @@ export function SiteFooter() {
           />
           <FooterNav
             label="Cuenta"
-            links={[
-              ["/dashboard", "Dashboard"],
-              ["/login", "Ingresar"],
-              ["/registro", "Registrarse"],
-            ]}
+            links={
+              signedIn
+                ? [
+                    ["/dashboard", "Mi cuenta"],
+                    ["/dashboard/favoritos", "Favoritos"],
+                  ]
+                : [
+                    ["/login", "Ingresar"],
+                    ["/registro", "Registrarse"],
+                  ]
+            }
           />
           <FooterNav
             label="Información"

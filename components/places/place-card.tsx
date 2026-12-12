@@ -1,3 +1,4 @@
+import { ContentStatusChip } from "@/components/ui/entity-card";
 import type { ReactNode } from "react";
 import { Box, Chip, Divider, Paper, Typography } from "@mui/material";
 import { ArrowUpRight, MapPin, UserRound } from "lucide-react";
@@ -15,7 +16,7 @@ export function PlaceCard({
     address?: string;
     status?: string;
     coverMedia?: { url: string } | null;
-    author?: { name: string | null; email: string };
+    author?: { name: string | null };
     categories?: Array<{ category: { name: string } }>;
   };
   actions?: ReactNode;
@@ -25,6 +26,7 @@ export function PlaceCard({
       component="article"
       variant="outlined"
       sx={{
+        overflowWrap: "anywhere",
         minWidth: 0,
         height: "100%",
         display: "flex",
@@ -82,9 +84,7 @@ export function PlaceCard({
           <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.4 }}>
             {place.city.name}
           </Typography>
-          {place.status && (
-            <Chip label={place.status} size="small" color="secondary" variant="outlined" />
-          )}
+          {place.status && <ContentStatusChip status={place.status} />}
         </Box>
         <Typography component="h3" variant="h6" sx={{ m: 0, lineHeight: 1.25 }}>
           {place.name}
@@ -147,7 +147,7 @@ export function PlaceCard({
             }}
           >
             <UserRound size={15} aria-hidden="true" />
-            <Typography variant="caption">{place.author.name ?? place.author.email}</Typography>
+            <Typography variant="caption">{place.author.name ?? "Autor"}</Typography>
           </Box>
         )}
       </Box>

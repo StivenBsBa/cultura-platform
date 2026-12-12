@@ -7,3 +7,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Trabajo en Cultura Platform
+
+Responde en español y conserva identificadores, comandos y términos técnicos en su idioma original. Busca por símbolo o ruta y limita el cambio a los archivos necesarios. Usa los tests más cercanos al comportamiento modificado. No ejecutes operaciones destructivas sobre bases de datos ni hagas commit, push, merge, rebase o reset sin autorización explícita.
+
+- Catálogo público, autenticación y dashboard viven en `app/`. La API usa `app/api/v1/`. Ambos pueden compartir servicios en `lib/services/`. Los repositorios acceden a Prisma y PostgreSQL.
+- Antes de seguir referencias, identifica si la tarea afecta publicación, permisos, almacenamiento de media o despliegue. Abre solo el procedimiento pertinente en `.agents/skills/`.
+- Perfiles reutilizables: [mapa de flujo](docs/agents/mapa-flujo.md), [revisión de cambios](docs/agents/revisor-cambios.md) y [revisión de infraestructura](docs/agents/revisor-infraestructura.md). La configuración de Codex en `.codex/agents/` apunta a estos perfiles.

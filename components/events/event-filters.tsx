@@ -7,10 +7,12 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/form-field";
 
 export function EventFilters({
+  category,
   search,
   period,
   free,
 }: {
+  category?: string;
   search?: string;
   period?: string;
   free: boolean;
@@ -31,13 +33,19 @@ export function EventFilters({
         mb: 4,
       }}
     >
+      {category && <input type="hidden" name="category" value={category} />}
       <SearchInput
         name="search"
         defaultValue={search}
         placeholder="Buscar eventos"
         aria-label="Buscar eventos"
       />
-      <Select name="period" defaultValue={period ?? ""} aria-label="Periodo">
+      <Select
+        name="period"
+        defaultValue={period ?? ""}
+        displayEmpty
+        inputProps={{ "aria-label": "Periodo" }}
+      >
         <MenuItem value="">Próximos</MenuItem>
         <MenuItem value="today">Hoy</MenuItem>
         <MenuItem value="weekend">Fin de semana</MenuItem>

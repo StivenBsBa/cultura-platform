@@ -25,14 +25,26 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       : null;
 
   return (
-    <PageContainer component="main">
-      <Typography component="h1" variant="h3">
+    <PageContainer component="main" sx={{ maxWidth: 860 }}>
+      <Typography
+        component="h1"
+        variant="h3"
+        sx={{
+          fontFamily: "Georgia,serif",
+          fontWeight: 700,
+          fontSize: "clamp(2rem,4vw,3rem)",
+          mb: 1,
+        }}
+      >
         Editar evento
       </Typography>
       <ContentForm
+        actorId={actor.id}
+        version={event.updatedAt.toISOString()}
         kind="event"
         panelPath="/dashboard/gestion/eventos"
         canPublishDirect={actor.role === Role.ADMIN}
+        canDraft={actor.role !== Role.MODERATOR}
         places={places.map((place) => ({ id: place.id, name: place.name }))}
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
         initial={{

@@ -1,6 +1,12 @@
 import { apiError } from "./response";
 export function serviceError(error: unknown) {
   const code = error instanceof Error ? error.message : "INTERNAL";
+  if (error && typeof error === "object" && "code" in error) {
+    if (error.code === "P2002") return apiError("Resource already exists", 409);
+    if (error.code === "P2025") return apiError("Not found", 404);
+    if (error.code === "P2003")
+      return apiError("Resource is referenced or related resource is missing", 409);
+  }
   if (code === "FORBIDDEN") return apiError("Forbidden", 403);
   if (code === "NOT_FOUND") return apiError("Not found", 404);
   if (code === "INVALID_MEDIA_REFERENCE")

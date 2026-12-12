@@ -1,5 +1,6 @@
 import { favoriteRepository } from "@/lib/repositories/favorite.repository";
 export const favoriteService = {
+  has: favoriteRepository.has,
   list: (userId: string) => favoriteRepository.list(userId),
   async add(userId: string, type: "event" | "place", targetId: string) {
     const published =

@@ -1,3 +1,4 @@
+import { formatEventInput } from "@/lib/utils/event-time";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form-field";
 import { Box, MenuItem, Paper, Typography } from "@mui/material";
@@ -7,17 +8,12 @@ type Props = {
   places: Array<{ id: string; name: string }>;
   placeId?: string;
   price?: string;
-  capacity?: number | null;
+  capacity?: number | string | null;
   occurrences: OccurrenceDraft[];
+  onPlaceChange: () => void;
   onChange: (items: OccurrenceDraft[]) => void;
 };
 const empty = (): OccurrenceDraft => ({ startsAt: "", endsAt: "", timezone: "America/Bogota" });
-const dateValue = (value: string) =>
-  value
-    ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 16)
-    : "";
 export function EventFormFields({
   places,
   placeId,
@@ -25,11 +21,19 @@ export function EventFormFields({
   capacity,
   occurrences,
   onChange,
+  onPlaceChange,
 }: Props) {
   return (
     <>
       <Field label="Lugar">
-        <Select name="placeId" required defaultValue={placeId}>
+        <Select
+          name="placeId"
+          displayEmpty
+          inputProps={{ "aria-label": "Lugar" }}
+          onChange={onPlaceChange}
+          required
+          defaultValue={placeId ?? ""}
+        >
           <MenuItem value="">Selecciona un lugar</MenuItem>
           {places.map((place) => (
             <MenuItem key={place.id} value={place.id}>
@@ -38,10 +42,10 @@ export function EventFormFields({
           ))}
         </Select>
       </Field>
-      <Field label="Precio">
+      <Field label="Precio en COP (0 si es gratis)">
         <Input name="price" type="number" min="0" step="0.01" defaultValue={price ?? "0"} />
       </Field>
-      <Field label="Capacidad">
+      <Field label="Capacidad (opcional)">
         <Input name="capacity" type="number" min="1" defaultValue={capacity ?? ""} />
       </Field>
       <Box component="section" aria-label="Fechas del evento" sx={{ display: "grid", gap: 1.5 }}>
@@ -55,7 +59,7 @@ export function EventFormFields({
           }}
         >
           <Box>
-            <Typography component="h3" variant="h6">
+            <Typography component="h2" variant="h6">
               Fechas y horarios
             </Typography>
             <Typography component="p" color="text.secondary">
@@ -87,7 +91,7 @@ export function EventFormFields({
               <Input
                 type="datetime-local"
                 required
-                value={dateValue(item.startsAt)}
+                value={formatEventInput(item.startsAt, item.timezone)}
                 onChange={(event) =>
                   onChange(
                     occurrences.map((value, position) =>
@@ -101,7 +105,7 @@ export function EventFormFields({
               <Input
                 type="datetime-local"
                 required
-                value={dateValue(item.endsAt)}
+                value={formatEventInput(item.endsAt, item.timezone)}
                 onChange={(event) =>
                   onChange(
                     occurrences.map((value, position) =>
@@ -111,7 +115,7 @@ export function EventFormFields({
                 }
               />
             </Field>
-            <Field label="Timezone">
+            <Field label="Zona horaria">
               <Input
                 required
                 value={item.timezone}
@@ -141,7 +145,10 @@ export function EventFormFields({
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
+    <Box
+      component="label"
+      sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 0.75, fontWeight: 600 }}
+    >
       {label}
       {children}
     </Box>

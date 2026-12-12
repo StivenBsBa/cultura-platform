@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 const theme = createTheme({
   palette: {
-    primary: { main: "#db6b35" },
+    primary: { main: "#ac421d" },
     secondary: { main: "#32745d" },
     error: { main: "#b42318" },
     background: { default: "#f8f4ea", paper: "#fff" },
@@ -28,7 +28,7 @@ const theme = createTheme({
           color: "#183229",
           fontFamily: "Arial, sans-serif",
         },
-        "body > main": { flex: "1 0 auto" },
+        "body > #contenido": { flex: "1 0 auto" },
         "*, *::before, *::after": { boxSizing: "border-box" },
         a: { color: "inherit", textDecoration: "none" },
         "button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible":

@@ -1,11 +1,11 @@
-import { EventCard } from "@/components/events/event-card";
+import { CatalogCard, CatalogGrid } from "@/components/public/catalog";
+import Link from "next/link";
 import { EventFilters } from "@/components/events/event-filters";
 import { eventService } from "@/lib/services/event.service";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Box } from "@mui/material";
-import { Typography } from "@mui/material";
+
+import { Box, Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
-import { SlidersHorizontal } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ export default async function EventsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const query = await searchParams;
+  const from = new Date();
   const { data } = await eventService.list({
     page: 1,
     pageSize: 20,
@@ -27,21 +28,37 @@ export default async function EventsPage({
   return (
     <>
       <PageContainer component="main">
-        <Typography component="h1" variant="h3" sx={{ mb: 2 }}>
-          Eventos culturales
-        </Typography>
-        <EventFilters search={query.search} period={query.period} free={query.free === "true"} />
-        <Box
+        <Typography
+          component="h1"
+          variant="h3"
           sx={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 520px), 1fr))",
-            gap: 2,
+            mb: 3,
+            fontWeight: 700,
+            fontFamily: "Georgia,serif",
+            fontSize: "clamp(2rem,5vw,3.4rem)",
+            letterSpacing: "-.035em",
           }}
         >
-          {data.map((event) => (
-            <EventCard key={event.id} event={event} />
+          Eventos culturales
+        </Typography>
+        <EventFilters
+          category={query.category}
+          search={query.search}
+          period={query.period}
+          free={query.free === "true"}
+        />
+        {(query.search || query.category || query.free === "true" || query.period) && (
+          <Box sx={{ mb: 2 }}>
+            <Link href="/eventos">
+              <strong>Limpiar filtros</strong>
+            </Link>
+          </Box>
+        )}
+        <CatalogGrid>
+          {data.map((item) => (
+            <CatalogCard key={item.id} item={item} from={from} />
           ))}
-        </Box>
+        </CatalogGrid>
         {data.length === 0 && (
           <EmptyState>No hay eventos que coincidan con los filtros.</EmptyState>
         )}

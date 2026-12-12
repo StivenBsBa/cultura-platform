@@ -69,7 +69,9 @@ function MediaFigure({ node }: { node: JSONContent }) {
   const caption = typeof node.attrs?.caption === "string" ? node.attrs.caption : "";
   return (
     <figure className={`rich-media rich-media--${align} rich-media--${size}`}>
-      <img src={mediaObjectUrl(mediaId)} alt={alt} />
+      {/* Tiptap guarda el ID sin dimensiones. Conserva la proporción intrínseca sin recortes. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={mediaObjectUrl(mediaId)} alt={alt} loading="lazy" decoding="async" />
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );

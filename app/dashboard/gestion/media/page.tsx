@@ -10,11 +10,20 @@ export default async function ManagedMediaPage() {
 
   return (
     <PageContainer component="main">
-      <Typography component="h1" variant="h3">
-        Media
+      <Typography
+        component="h1"
+        variant="h3"
+        sx={{
+          fontFamily: "Georgia,serif",
+          fontSize: "clamp(2rem,4vw,3rem)",
+          fontWeight: 700,
+          mb: 1,
+        }}
+      >
+        Biblioteca de imágenes
       </Typography>
       <Typography component="p" color="text.secondary">
-        Archivos registrados en RustFS.
+        Sube imágenes y añade descripciones para que más personas puedan entender su contenido.
       </Typography>
       <MediaGrid
         key={media.map((item) => item.id).join(":")}

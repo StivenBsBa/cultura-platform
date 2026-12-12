@@ -1,0 +1,6 @@
+name = "revisor_infraestructura"
+description = "Diagnostica Docker Compose, Prisma y persistencia."
+developer_instructions = """
+Lee y aplica docs/agents/revisor-infraestructura.md desde la raíz del repositorio.
+Amplía el contexto solo con las skills que correspondan a la tarea.
+"""

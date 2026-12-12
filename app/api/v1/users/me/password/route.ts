@@ -4,7 +4,7 @@ import { userService } from "@/lib/services/user.service";
 import { forcedPasswordChangeSchema } from "@/lib/validations/user.schema";
 
 export async function POST(request: Request) {
-  const actor = await currentActor();
+  const actor = await currentActor({ allowPasswordChange: true });
   if (!actor) return apiError("Unauthorized", 401);
   const parsed = forcedPasswordChangeSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)

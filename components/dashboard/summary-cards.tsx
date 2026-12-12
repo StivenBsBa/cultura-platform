@@ -6,7 +6,7 @@ export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+        gridTemplateColumns: { xs: "minmax(0,1fr)", md: "repeat(auto-fit,minmax(220px,1fr))" },
         gap: 2,
         mb: 3,
       }}
@@ -19,6 +19,8 @@ export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
           variant="outlined"
           sx={{
             p: 2.5,
+            gridTemplateColumns: "1fr auto",
+            alignItems: "center",
             display: "grid",
             gap: 1,
             textDecoration: "none",
@@ -26,11 +28,17 @@ export function SummaryCards({ cards }: { cards: SummaryCard[] }) {
             "&:hover": { borderColor: "primary.main", boxShadow: 1 },
           }}
         >
-          <Typography color="text.secondary">{card.label}</Typography>
-          <Typography component="strong" variant="h4" sx={{ fontWeight: 700 }}>
+          <Typography sx={{ fontWeight: 700 }}>{card.label}</Typography>
+          <Typography
+            component="strong"
+            variant="h4"
+            sx={{ fontWeight: 700, gridRow: "1 / 3", gridColumn: 2, color: "secondary.main" }}
+          >
             {card.value}
           </Typography>
-          <Typography color="primary.main">Ver sección →</Typography>
+          <Typography variant="body2" color="primary.main">
+            Ver sección →
+          </Typography>
         </Paper>
       ))}
     </Box>
