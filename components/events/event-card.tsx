@@ -19,7 +19,7 @@ export function EventCard({
     summary?: string | null;
     coverMedia?: { url: string } | null;
     status?: string;
-    place?: { name: string };
+    place?: { name: string } | null;
     author?: { name: string | null };
   };
   actions?: ReactNode;

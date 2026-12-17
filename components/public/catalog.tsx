@@ -19,7 +19,8 @@ type Listing = {
 };
 type EventListing = Listing & {
   price: { toString(): string };
-  place?: { name: string };
+  place?: { name: string } | null;
+  modality?: "IN_PERSON" | "VIRTUAL" | "HYBRID" | null;
   sessionId?: string;
   occurrences: { id?: string; startsAt: Date; endsAt?: Date }[];
 };

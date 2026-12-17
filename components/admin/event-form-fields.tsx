@@ -7,7 +7,14 @@ import { Input, Select } from "@/components/ui/form-field";
 import { Box, Chip, FormControlLabel, MenuItem, Paper, Switch, Typography } from "@mui/material";
 import { Copy } from "lucide-react";
 
-export type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; timezone: string };
+export type OccurrenceDraft = {
+  id?: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  isRescheduled?: boolean;
+  rescheduleNote?: string | null;
+};
 
 type Props = {
   placeId?: string;
@@ -15,6 +22,8 @@ type Props = {
   capacity?: number | string | null;
   modality?: "IN_PERSON" | "VIRTUAL" | "HYBRID";
   registrationUrl?: string | null;
+  virtualUrl?: string | null;
+  virtualUrlPrivate?: boolean;
   audience?: string | null;
   occurrences: OccurrenceDraft[];
   onPlaceChange: () => void;
@@ -39,6 +48,8 @@ export function EventFormFields({
   capacity,
   modality = "IN_PERSON",
   registrationUrl,
+  virtualUrl,
+  virtualUrlPrivate = false,
   audience,
   occurrences,
   onChange,
@@ -49,6 +60,7 @@ export function EventFormFields({
   const [currentModality, setCurrentModality] = useState<"IN_PERSON" | "VIRTUAL" | "HYBRID">(
     modality,
   );
+  const [privateStream, setPrivateStream] = useState(virtualUrlPrivate);
   const numericPrice = Number(priceValue);
   const isFree = priceValue !== "" && Number.isFinite(numericPrice) && numericPrice === 0;
   const priceLabel =
@@ -155,7 +167,7 @@ export function EventFormFields({
           />
         </Field>
 
-        <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+        <Box sx={{ gridColumn: { sm: "1 / -1" }, display: "grid", gap: 1.5 }}>
           <Field label="Enlace de inscripción o boletería (opcional)">
             <Input
               name="registrationUrl"
@@ -165,6 +177,36 @@ export function EventFormFields({
               defaultValue={registrationUrl ?? ""}
             />
           </Field>
+
+          {currentModality !== "IN_PERSON" && (
+            <Box sx={{ display: "grid", gap: 1 }}>
+              <Field label="Enlace de transmisión o acceso virtual (opcional)">
+                <Input
+                  name="virtualUrl"
+                  type="url"
+                  maxLength={255}
+                  placeholder="https://meet.jit.si/... o https://youtube.com/live/..."
+                  defaultValue={virtualUrl ?? ""}
+                />
+              </Field>
+              <FormControlLabel
+                sx={{ m: 0 }}
+                control={
+                  <Switch
+                    name="virtualUrlPrivate"
+                    size="small"
+                    checked={privateStream}
+                    onChange={(event) => setPrivateStream(event.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2" color="text.secondary">
+                    Mantener enlace virtual privado (visible solo para usuarios autenticados)
+                  </Typography>
+                }
+              />
+            </Box>
+          )}
         </Box>
       </Box>
 
@@ -257,6 +299,47 @@ export function EventFormFields({
                 }
               />
             </Field>
+            <Box sx={{ display: "grid", gap: 0.75 }}>
+              <FormControlLabel
+                sx={{ m: 0 }}
+                control={
+                  <Switch
+                    size="small"
+                    checked={Boolean(item.isRescheduled)}
+                    onChange={(event) =>
+                      onChange(
+                        occurrences.map((value, position) =>
+                          position === index
+                            ? {
+                                ...value,
+                                isRescheduled: event.target.checked,
+                                rescheduleNote: event.target.checked ? value.rescheduleNote : "",
+                              }
+                            : value,
+                        ),
+                      )
+                    }
+                  />
+                }
+                label={<Typography variant="body2">Marcar como reprogramada</Typography>}
+              />
+              {item.isRescheduled && (
+                <Input
+                  placeholder="Nota de reprogramación (opcional)"
+                  maxLength={200}
+                  value={item.rescheduleNote ?? ""}
+                  onChange={(event) =>
+                    onChange(
+                      occurrences.map((value, position) =>
+                        position === index
+                          ? { ...value, rescheduleNote: event.target.value }
+                          : value,
+                      ),
+                    )
+                  }
+                />
+              )}
+            </Box>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, justifyContent: "flex-end" }}>
               {item.startsAt && item.endsAt && occurrences.length < 50 && (
                 <>

@@ -18,6 +18,8 @@ export type EventDetailOccurrence = {
   id?: string;
   startsAt: Date | string;
   endsAt: Date | string;
+  isRescheduled?: boolean;
+  rescheduleNote?: string | null;
 };
 
 export type EventDetailData = {
@@ -29,6 +31,8 @@ export type EventDetailData = {
   capacity: number | null;
   modality?: "IN_PERSON" | "VIRTUAL" | "HYBRID" | null;
   registrationUrl?: string | null;
+  virtualUrl?: string | null;
+  virtualUrlPrivate?: boolean;
   audience?: string | null;
   coverMedia: { url: string; alt?: string | null } | null;
   categories: Array<{ category: { id: string; name: string; slug?: string } }>;
@@ -67,7 +71,16 @@ export function EventDetailView({
     const startsAt = toDate(occ.startsAt);
     const endsAt = toDate(occ.endsAt);
     return startsAt && endsAt
-      ? [{ key: occ.id ?? `occ-${idx}`, id: occ.id, startsAt, endsAt }]
+      ? [
+          {
+            key: occ.id ?? `occ-${idx}`,
+            id: occ.id,
+            startsAt,
+            endsAt,
+            isRescheduled: Boolean(occ.isRescheduled),
+            rescheduleNote: occ.rescheduleNote ?? null,
+          },
+        ]
       : [];
   });
 
@@ -105,7 +118,10 @@ export function EventDetailView({
 
       <CatalogDetailHeader
         item={event}
-        city={event.place?.city.name ?? "Ubicación no disponible"}
+        city={
+          event.place?.city.name ??
+          (event.modality === "VIRTUAL" ? "Evento virtual" : "Ubicación no disponible")
+        }
         heading={preview ? "h2" : "h1"}
       >
         {occurrence && (
@@ -250,12 +266,28 @@ export function EventDetailView({
                           {formatBogotaDateTime(session.endsAt)}
                         </time>
                       </span>
-                      <Chip
-                        size="small"
-                        label={statusLabel}
-                        color={statusLabel === "Finalizado" ? "default" : "secondary"}
-                        variant={statusLabel === "Próxima" ? "outlined" : "filled"}
-                      />
+                      <Box
+                        sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}
+                      >
+                        {session.isRescheduled && (
+                          <Chip
+                            size="small"
+                            label={
+                              session.rescheduleNote
+                                ? `Reprogramada · ${session.rescheduleNote}`
+                                : "Reprogramada"
+                            }
+                            color="warning"
+                            variant="outlined"
+                          />
+                        )}
+                        <Chip
+                          size="small"
+                          label={statusLabel}
+                          color={statusLabel === "Finalizado" ? "default" : "secondary"}
+                          variant={statusLabel === "Próxima" ? "outlined" : "filled"}
+                        />
+                      </Box>
                     </Paper>
                   );
                 })}
@@ -308,6 +340,29 @@ export function EventDetailView({
                 />
                 <span>{formatBogotaDateTime(occurrence.startsAt)}</span>
               </Box>
+            )}
+            {event.virtualUrl && (
+              <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
+                <Video size={16} aria-hidden="true" color="#205948" style={{ marginTop: 2 }} />
+                <a
+                  href={event.virtualUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    textDecoration: "underline",
+                    color: "var(--cultura-forest)",
+                    fontWeight: 600,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  Enlace de transmisión
+                </a>
+              </Box>
+            )}
+            {event.virtualUrlPrivate && !event.virtualUrl && (
+              <Typography variant="caption" color="text.secondary">
+                El enlace de transmisión es privado. Inicia sesión para consultarlo.
+              </Typography>
             )}
             {event.place && (
               <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>

@@ -29,6 +29,12 @@ const STATUS_LABELS: Record<string, string> = {
   ARCHIVED: "Archivado",
 };
 
+const MODALITY_LABELS: Record<string, string> = {
+  IN_PERSON: "Presencial",
+  VIRTUAL: "Virtual",
+  HYBRID: "Híbrido",
+};
+
 export function EventFilters({
   params,
   path,
@@ -49,6 +55,7 @@ export function EventFilters({
   const [category, setCategory] = useState(params.category ?? "");
   const [sort, setSort] = useState(params.sort ?? defaultSort);
   const [cityId, setCityId] = useState(params.cityId ?? "");
+  const [modality, setModality] = useState(params.modality ?? "");
   const [status, setStatus] = useState(params.status ?? "");
   const [free, setFree] = useState(params.free === "true");
   const [dates, setDates] = useState<{ startsFrom: string; startsTo: string }>({
@@ -102,6 +109,16 @@ export function EventFilters({
   );
 
   const activeChips: ActiveFilterChip[] = [];
+  if (modality) {
+    activeChips.push({
+      key: "modality",
+      label: `Modalidad: ${MODALITY_LABELS[modality] ?? modality}`,
+      onRemove: () => {
+        setModality("");
+        navigateWith({ modality: null });
+      },
+    });
+  }
   if (category) {
     const label = categories.find((c) => c.slug === category)?.name ?? category;
     activeChips.push({
@@ -300,6 +317,25 @@ export function EventFilters({
           {cities.map((c) => (
             <MenuItem key={c.id} value={c.id}>
               {c.name}
+            </MenuItem>
+          ))}
+        </Select>
+
+        <Select
+          name="modality"
+          displayEmpty
+          inputProps={{ "aria-label": "Modalidad del evento" }}
+          value={modality}
+          onChange={(event) => {
+            const nextVal = String(event.target.value);
+            setModality(nextVal);
+            navigateWith({ modality: nextVal || null });
+          }}
+        >
+          <MenuItem value="">Todas las modalidades</MenuItem>
+          {Object.entries(MODALITY_LABELS).map(([key, text]) => (
+            <MenuItem key={key} value={key}>
+              {text}
             </MenuItem>
           ))}
         </Select>

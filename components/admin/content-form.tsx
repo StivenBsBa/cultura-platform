@@ -20,7 +20,13 @@ import { mediaObjectUrl, richTextForStorage } from "@/lib/content/rich-text-medi
 import { type LocationResult } from "@/components/public/location-autocomplete";
 import { EventFormFields } from "@/components/admin/event-form-fields";
 import { CoverPicker } from "@/components/places/cover-picker";
-import { PlaceFormFields } from "@/components/admin/place-form-fields";
+import { PlaceFormFields, type GalleryItem } from "@/components/admin/place-form-fields";
+import {
+  SOCIAL_NETWORKS,
+  WEEK_DAYS,
+  normalizePlaceSchedule,
+  normalizePlaceSocialLinks,
+} from "@/lib/content/place-attributes";
 import { type SelectedPlaceDetails } from "@/components/events/place-selector";
 import { EventDetailView } from "@/components/public/event-detail-view";
 import { PlaceDetailView } from "@/components/public/place-detail-view";
@@ -55,13 +61,28 @@ type Props = {
     capacity?: number | null;
     modality?: "IN_PERSON" | "VIRTUAL" | "HYBRID";
     registrationUrl?: string | null;
+    virtualUrl?: string | null;
+    virtualUrlPrivate?: boolean;
     audience?: string | null;
     placeId?: string;
-    occurrences?: Array<{ id?: string; startsAt: string; endsAt: string; timezone: string }>;
+    occurrences?: Array<{
+      id?: string;
+      startsAt: string;
+      endsAt: string;
+      timezone: string;
+      isRescheduled?: boolean;
+      rescheduleNote?: string | null;
+    }>;
     address?: string;
     openingHours?: string | null;
     phone?: string | null;
+    email?: string | null;
     website?: string | null;
+    schedule?: unknown;
+    socialLinks?: unknown;
+    accessibility?: string[];
+    services?: string[];
+    gallery?: GalleryItem[];
     cityId?: string;
     latitude?: number;
     longitude?: number;
@@ -69,7 +90,14 @@ type Props = {
 };
 
 const emptyContent = { type: "doc", content: [{ type: "paragraph" }] };
-type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; timezone: string };
+type OccurrenceDraft = {
+  id?: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  isRescheduled?: boolean;
+  rescheduleNote?: string | null;
+};
 const emptyOccurrence = (): OccurrenceDraft => ({
   startsAt: "",
   endsAt: "",
@@ -245,6 +273,9 @@ function ContentEditor({
   const [cityId, setCityId] = useState(defaults?.cityId ?? "");
   const [latitude, setLatitude] = useState<number | undefined>(defaults?.latitude);
   const [longitude, setLongitude] = useState<number | undefined>(defaults?.longitude);
+  const [accessibility, setAccessibility] = useState<string[]>(initial?.accessibility ?? []);
+  const [services, setServices] = useState<string[]>(initial?.services ?? []);
+  const [gallery, setGallery] = useState<GalleryItem[]>(initial?.gallery ?? []);
 
   useEffect(() => {
     if (!revision || !formRef.current) return;
@@ -377,6 +408,18 @@ function ContentEditor({
       setLoading(false);
       return;
     }
+    const placeSchedule =
+      kind === "place"
+        ? normalizePlaceSchedule(
+            Object.fromEntries(WEEK_DAYS.map(({ key }) => [key, form.get(`schedule_${key}`)])),
+          )
+        : undefined;
+    const placeSocialLinks =
+      kind === "place"
+        ? normalizePlaceSocialLinks(
+            Object.fromEntries(SOCIAL_NETWORKS.map(({ key }) => [key, form.get(`social_${key}`)])),
+          )
+        : undefined;
     const common = {
       name: form.get("name"),
       slug: form.get("slug") || undefined,
@@ -388,7 +431,13 @@ function ContentEditor({
             address: form.get("address"),
             openingHours: String(form.get("openingHours") ?? "").trim() || null,
             phone: String(form.get("phone") ?? "").trim() || null,
+            email: String(form.get("email") ?? "").trim() || null,
             website: String(form.get("website") ?? "").trim() || null,
+            schedule: placeSchedule,
+            socialLinks: placeSocialLinks,
+            accessibility,
+            services,
+            galleryMediaIds: gallery.map((item) => item.id),
             cityId: form.get("cityId"),
             lat: lat ? Number(lat) : undefined,
             lng: lng ? Number(lng) : undefined,
@@ -673,6 +722,8 @@ function ContentEditor({
               capacity={defaults?.capacity}
               modality={initial?.modality}
               registrationUrl={initial?.registrationUrl}
+              virtualUrl={initial?.virtualUrl}
+              virtualUrlPrivate={initial?.virtualUrlPrivate}
               audience={initial?.audience}
               occurrences={occurrences}
               onPlaceChange={markDirty}
@@ -688,7 +739,13 @@ function ContentEditor({
               address={address}
               openingHours={initial?.openingHours}
               phone={initial?.phone}
+              email={initial?.email}
               website={initial?.website}
+              schedule={normalizePlaceSchedule(initial?.schedule)}
+              socialLinks={normalizePlaceSocialLinks(initial?.socialLinks)}
+              accessibility={accessibility}
+              services={services}
+              gallery={gallery}
               cityId={cityId}
               latitude={latitude}
               longitude={longitude}
@@ -710,6 +767,18 @@ function ContentEditor({
               onSelect={(value) => {
                 markDirty();
                 applyLocation(value);
+              }}
+              onAccessibilityChange={(values) => {
+                markDirty();
+                setAccessibility(values);
+              }}
+              onServicesChange={(values) => {
+                markDirty();
+                setServices(values);
+              }}
+              onGalleryChange={(items) => {
+                markDirty();
+                setGallery(items);
               }}
             />
           )}
@@ -945,6 +1014,8 @@ function ContentEditor({
                     | "VIRTUAL"
                     | "HYBRID",
                   registrationUrl: String(preview.get("registrationUrl") || "") || null,
+                  virtualUrl: String(preview.get("virtualUrl") || "") || null,
+                  virtualUrlPrivate: preview.get("virtualUrlPrivate") === "on",
                   audience: String(preview.get("audience") || "") || null,
                   coverMedia: coverUrl ? { url: coverUrl, alt: "Portada" } : null,
                   categories: previewCategories,
@@ -966,6 +1037,8 @@ function ContentEditor({
                     id: occ.id,
                     startsAt: parsePreviewDate(occ.startsAt),
                     endsAt: parsePreviewDate(occ.endsAt),
+                    isRescheduled: occ.isRescheduled,
+                    rescheduleNote: occ.rescheduleNote,
                   })),
                 }}
                 point={
@@ -985,7 +1058,21 @@ function ContentEditor({
                   address: address || "Dirección por definir",
                   openingHours: String(preview.get("openingHours") || "") || null,
                   phone: String(preview.get("phone") || "") || null,
+                  email: String(preview.get("email") || "") || null,
                   website: String(preview.get("website") || "") || null,
+                  schedule: normalizePlaceSchedule(
+                    Object.fromEntries(
+                      WEEK_DAYS.map(({ key }) => [key, preview.get(`schedule_${key}`)]),
+                    ),
+                  ),
+                  socialLinks: normalizePlaceSocialLinks(
+                    Object.fromEntries(
+                      SOCIAL_NETWORKS.map(({ key }) => [key, preview.get(`social_${key}`)]),
+                    ),
+                  ),
+                  accessibility,
+                  services,
+                  gallery: gallery.map((item) => ({ media: item })),
                   coverMedia: coverUrl ? { url: coverUrl, alt: "Portada" } : null,
                   categories: previewCategories,
                   cityLabel: cities.find((c) => c.id === cityId)?.name ?? "Ciudad por definir",

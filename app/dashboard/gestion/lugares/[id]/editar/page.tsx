@@ -73,7 +73,17 @@ export default async function EditPlacePage({
           address: place.address,
           openingHours: place.openingHours,
           phone: place.phone,
+          email: place.email,
           website: place.website,
+          schedule: place.schedule,
+          socialLinks: place.socialLinks,
+          accessibility: place.accessibility,
+          services: place.services,
+          gallery: place.gallery.map(({ media }) => ({
+            id: media.id,
+            url: media.url,
+            alt: media.alt,
+          })),
           cityId: place.cityId,
         }}
       />

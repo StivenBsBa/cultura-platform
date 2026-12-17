@@ -9,6 +9,7 @@ import { favoriteService } from "@/lib/services/favorite.service";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { placeService } from "@/lib/services/place.service";
+import { normalizePlaceSocialLinks } from "@/lib/content/place-attributes";
 import { Box } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 
@@ -65,6 +66,8 @@ export default async function PlacePage({
       ? place.coverMedia.url
       : `${siteBase}${place.coverMedia.url}`
     : undefined;
+  const socialUrls = Object.values(normalizePlaceSocialLinks(place.socialLinks) ?? {});
+  const sameAs = [place.website, ...socialUrls].filter((url): url is string => Boolean(url));
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "TouristAttraction",
@@ -74,7 +77,8 @@ export default async function PlacePage({
     description: place.summary ?? "",
     ...(absoluteImage ? { image: absoluteImage } : {}),
     ...(place.phone ? { telephone: place.phone } : {}),
-    ...(place.website ? { sameAs: place.website } : {}),
+    ...(place.email ? { email: place.email } : {}),
+    ...(sameAs.length === 1 ? { sameAs: sameAs[0] } : sameAs.length > 1 ? { sameAs } : {}),
     ...(place.openingHours ? { openingHours: place.openingHours } : {}),
     address: {
       "@type": "PostalAddress",

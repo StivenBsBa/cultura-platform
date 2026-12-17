@@ -28,6 +28,7 @@ export function eventParams(input: EventParams, managed = false) {
     "startsTo",
     "date",
     "period",
+    "modality",
     "free",
     "minPrice",
     "maxPrice",

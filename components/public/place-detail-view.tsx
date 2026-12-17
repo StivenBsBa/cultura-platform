@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Box, Chip, Paper, Stack, Typography } from "@mui/material";
-import { CalendarDays, Clock, Globe, MapPin, Phone } from "lucide-react";
+import { CalendarDays, Clock, Globe, Mail, MapPin, Phone } from "lucide-react";
+import {
+  ACCESSIBILITY_LABELS,
+  SERVICE_LABELS,
+  SOCIAL_NETWORKS,
+  WEEK_DAYS,
+  normalizePlaceSchedule,
+  normalizePlaceSocialLinks,
+} from "@/lib/content/place-attributes";
 import { CatalogDetailHeader } from "@/components/public/catalog";
 import { DetailActions } from "@/components/public/detail-actions";
 import { RichTextRenderer } from "@/components/editor/rich-text-renderer";
@@ -16,7 +24,13 @@ export type PlaceDetailData = {
   address: string;
   openingHours?: string | null;
   phone?: string | null;
+  email?: string | null;
   website?: string | null;
+  schedule?: unknown;
+  socialLinks?: unknown;
+  accessibility?: string[];
+  services?: string[];
+  gallery?: Array<{ media: { id: string; url: string; alt?: string | null } }>;
   coverMedia: { url: string; alt?: string | null } | null;
   categories: Array<{ category: { id: string; name: string; slug?: string } }>;
   cityLabel: string;
@@ -44,6 +58,12 @@ export function PlaceDetailView({
   preview?: boolean;
   favoriteAction?: ReactNode;
 }) {
+  const schedule = normalizePlaceSchedule(place.schedule);
+  const socialLinks = normalizePlaceSocialLinks(place.socialLinks);
+  const gallery = place.gallery ?? [];
+  const accessibility = place.accessibility ?? [];
+  const services = place.services ?? [];
+
   return (
     <>
       {!preview && (
@@ -128,6 +148,103 @@ export function PlaceDetailView({
           )}
           <RichTextRenderer content={place.content as never} />
 
+          {gallery.length > 0 && (
+            <Box component="section" aria-labelledby={preview ? undefined : "place-gallery"}>
+              <Typography
+                component={preview ? "h3" : "h2"}
+                variant="h5"
+                id={preview ? undefined : "place-gallery"}
+                sx={{ mb: 1.5, fontWeight: 700, fontFamily: "Georgia, serif" }}
+              >
+                Galería ({gallery.length})
+              </Typography>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: {
+                    xs: "repeat(2, minmax(0, 1fr))",
+                    sm: "repeat(3, minmax(0, 1fr))",
+                  },
+                  gap: 1.5,
+                }}
+              >
+                {gallery.map(({ media }) => (
+                  <Box
+                    key={media.id}
+                    sx={{
+                      borderRadius: 1.5,
+                      overflow: "hidden",
+                      border: "1px solid #d9e1dc",
+                      aspectRatio: "4 / 3",
+                      bgcolor: "#f3f6f4",
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={media.url}
+                      alt={media.alt || place.name}
+                      loading="lazy"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        display: "block",
+                      }}
+                    />
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          )}
+
+          {(accessibility.length > 0 || services.length > 0) && (
+            <Box component="section" sx={{ display: "grid", gap: 1.5 }}>
+              {accessibility.length > 0 && (
+                <Box>
+                  <Typography
+                    component={preview ? "h3" : "h2"}
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 0.75 }}
+                  >
+                    Accesibilidad
+                  </Typography>
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                    {accessibility.map((item) => (
+                      <Chip
+                        key={item}
+                        size="small"
+                        label={ACCESSIBILITY_LABELS[item] ?? item}
+                        color="secondary"
+                        variant="outlined"
+                      />
+                    ))}
+                  </Box>
+                </Box>
+              )}
+              {services.length > 0 && (
+                <Box>
+                  <Typography
+                    component={preview ? "h3" : "h2"}
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 0.75 }}
+                  >
+                    Servicios disponibles
+                  </Typography>
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                    {services.map((item) => (
+                      <Chip
+                        key={item}
+                        size="small"
+                        label={SERVICE_LABELS[item] ?? item}
+                        variant="outlined"
+                      />
+                    ))}
+                  </Box>
+                </Box>
+              )}
+            </Box>
+          )}
+
           {events.length > 0 && (
             <Box
               component="section"
@@ -146,6 +263,12 @@ export function PlaceDetailView({
                 {events.map((event) => {
                   const nextOcc =
                     event.occurrences.find((occ) => occ.endsAt > now) ?? event.occurrences.at(-1);
+                  const schedule = normalizePlaceSchedule(place.schedule);
+                  const socialLinks = normalizePlaceSocialLinks(place.socialLinks);
+                  const gallery = place.gallery ?? [];
+                  const accessibility = place.accessibility ?? [];
+                  const services = place.services ?? [];
+
                   return (
                     <Paper
                       key={event.slug}
@@ -245,6 +368,21 @@ export function PlaceDetailView({
                 <span>{place.phone}</span>
               </Box>
             )}
+            {place.email && (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                <Mail size={16} aria-hidden="true" color="#205948" style={{ flexShrink: 0 }} />
+                <a
+                  href={`mailto:${place.email}`}
+                  style={{
+                    textDecoration: "underline",
+                    color: "var(--cultura-forest)",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {place.email}
+                </a>
+              </Box>
+            )}
             {place.website && (
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                 <Globe size={16} aria-hidden="true" color="#205948" style={{ flexShrink: 0 }} />
@@ -260,6 +398,42 @@ export function PlaceDetailView({
                 >
                   {place.website}
                 </a>
+              </Box>
+            )}
+            {schedule && (
+              <Box sx={{ display: "grid", gap: 0.5, pt: 0.5 }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: "#153c32" }}>
+                  Horarios por día
+                </Typography>
+                {WEEK_DAYS.filter(({ key }) => schedule[key]).map(({ key, label }) => (
+                  <Box
+                    key={key}
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 1,
+                      fontSize: "0.82rem",
+                    }}
+                  >
+                    <strong>{label}:</strong>
+                    <span>{schedule[key]}</span>
+                  </Box>
+                ))}
+              </Box>
+            )}
+            {socialLinks && (
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, pt: 0.5 }}>
+                {SOCIAL_NETWORKS.filter(({ key }) => socialLinks[key]).map(({ key, label }) => (
+                  <a
+                    key={key}
+                    href={socialLinks[key]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <Chip size="small" label={label} variant="outlined" clickable />
+                  </a>
+                ))}
               </Box>
             )}
           </Stack>

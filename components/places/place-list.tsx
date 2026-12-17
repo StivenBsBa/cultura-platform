@@ -24,6 +24,8 @@ export function placeParams(input: PlaceParams, managed = false) {
     "category",
     "city",
     "cityId",
+    "accessibility",
+    "services",
     "lat",
     "lng",
     "radius",

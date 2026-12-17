@@ -64,13 +64,17 @@ export default async function EditEventPage({
           capacity: event.capacity,
           modality: event.modality,
           registrationUrl: event.registrationUrl,
+          virtualUrl: event.virtualUrl,
+          virtualUrlPrivate: event.virtualUrlPrivate,
           audience: event.audience,
-          placeId: event.placeId,
+          placeId: event.placeId ?? undefined,
           occurrences: event.occurrences.map((occurrence) => ({
             id: occurrence.id,
             startsAt: occurrence.startsAt.toISOString(),
             endsAt: occurrence.endsAt.toISOString(),
             timezone: occurrence.timezone,
+            isRescheduled: occurrence.isRescheduled,
+            rescheduleNote: occurrence.rescheduleNote,
           })),
         }}
       />

@@ -5,6 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form-field";
 import { SmartSearchBar } from "@/components/ui/smart-search-bar";
 import { ActiveFiltersBar, type ActiveFilterChip } from "@/components/ui/active-filters-bar";
+import {
+  ACCESSIBILITY_LABELS,
+  PLACE_ACCESSIBILITY_OPTIONS,
+  PLACE_SERVICE_OPTIONS,
+  SERVICE_LABELS,
+} from "@/lib/content/place-attributes";
 import { useRouter } from "next/navigation";
 
 const states: Record<string, string> = {
@@ -48,6 +54,8 @@ export function PlaceFilters({
   const [searchKey, setSearchKey] = useState(0);
   const [category, setCategory] = useState(params.category ?? "");
   const [cityId, setCityId] = useState(params.cityId ?? "");
+  const [accessibility, setAccessibility] = useState(params.accessibility ?? "");
+  const [services, setServices] = useState(params.services ?? "");
   const [radius, setRadius] = useState(params.radius ?? "10000");
   const [status, setStatus] = useState(params.status ?? "");
   const [sort, setSort] = useState(params.sort ?? defaultSort);
@@ -106,6 +114,26 @@ export function PlaceFilters({
       onRemove: () => {
         setCategory("");
         navigateWith({ category: null });
+      },
+    });
+  }
+  if (accessibility) {
+    activeChips.push({
+      key: "accessibility",
+      label: `Accesibilidad: ${ACCESSIBILITY_LABELS[accessibility] ?? accessibility}`,
+      onRemove: () => {
+        setAccessibility("");
+        navigateWith({ accessibility: null });
+      },
+    });
+  }
+  if (services) {
+    activeChips.push({
+      key: "services",
+      label: `Servicio: ${SERVICE_LABELS[services] ?? services}`,
+      onRemove: () => {
+        setServices("");
+        navigateWith({ services: null });
       },
     });
   }
@@ -278,6 +306,48 @@ export function PlaceFilters({
               </MenuItem>
             ))}
           </Select>
+        )}
+
+        {!managed && (
+          <>
+            <Select
+              name="accessibility"
+              displayEmpty
+              value={accessibility}
+              onChange={(event) => {
+                const nextVal = String(event.target.value);
+                setAccessibility(nextVal);
+                navigateWith({ accessibility: nextVal || null });
+              }}
+              inputProps={{ "aria-label": "Accesibilidad del lugar" }}
+            >
+              <MenuItem value="">Toda accesibilidad</MenuItem>
+              {PLACE_ACCESSIBILITY_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </Select>
+
+            <Select
+              name="services"
+              displayEmpty
+              value={services}
+              onChange={(event) => {
+                const nextVal = String(event.target.value);
+                setServices(nextVal);
+                navigateWith({ services: nextVal || null });
+              }}
+              inputProps={{ "aria-label": "Servicios del lugar" }}
+            >
+              <MenuItem value="">Todos los servicios</MenuItem>
+              {PLACE_SERVICE_OPTIONS.map((opt) => (
+                <MenuItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </>
         )}
 
         <Select

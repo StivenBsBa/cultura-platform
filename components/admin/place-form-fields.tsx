@@ -1,23 +1,42 @@
 import { Input } from "@/components/ui/form-field";
+import { ImageUploader } from "@/components/admin/image-uploader";
 import { type LocationResult } from "@/components/public/location-autocomplete";
 import { LocationPicker } from "@/components/maps/location-picker";
+import {
+  PLACE_ACCESSIBILITY_OPTIONS,
+  PLACE_SERVICE_OPTIONS,
+  SOCIAL_NETWORKS,
+  WEEK_DAYS,
+  type PlaceSchedule,
+  type PlaceSocialLinks,
+} from "@/lib/content/place-attributes";
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
   Autocomplete,
   Box,
+  Chip,
+  IconButton,
   TextField,
   Typography,
 } from "@mui/material";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
+
+export type GalleryItem = { id: string; url: string; alt?: string | null };
 
 type Props = {
   cities: { id: string; name: string }[];
   address: string;
   openingHours?: string | null;
   phone?: string | null;
+  email?: string | null;
   website?: string | null;
+  schedule?: PlaceSchedule | null;
+  socialLinks?: PlaceSocialLinks | null;
+  accessibility: string[];
+  services: string[];
+  gallery: GalleryItem[];
   cityId: string;
   latitude?: number;
   longitude?: number;
@@ -26,6 +45,9 @@ type Props = {
   onCityId: (value: string) => void;
   onCoordinates: (lat: number, lng: number) => void;
   onSelect: (result: LocationResult) => void;
+  onAccessibilityChange: (values: string[]) => void;
+  onServicesChange: (values: string[]) => void;
+  onGalleryChange: (items: GalleryItem[]) => void;
 };
 
 export function PlaceFormFields({
@@ -33,7 +55,13 @@ export function PlaceFormFields({
   address,
   openingHours,
   phone,
+  email,
   website,
+  schedule,
+  socialLinks,
+  accessibility,
+  services,
+  gallery,
   cityId,
   latitude,
   longitude,
@@ -42,7 +70,13 @@ export function PlaceFormFields({
   onCityId,
   onCoordinates,
   onSelect,
+  onAccessibilityChange,
+  onServicesChange,
+  onGalleryChange,
 }: Props) {
+  function toggleItem(list: string[], value: string, onChange: (next: string[]) => void) {
+    onChange(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  }
   return (
     <Box sx={{ display: "grid", gap: 2.5 }}>
       <LocationPicker
@@ -120,17 +154,208 @@ export function PlaceFormFields({
             defaultValue={phone ?? ""}
           />
         </Field>
-        <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
-          <Field label="Sitio web o red principal (opcional)">
-            <Input
-              name="website"
-              type="url"
-              maxLength={255}
-              placeholder="https://museo.org"
-              defaultValue={website ?? ""}
-            />
-          </Field>
+        <Field label="Correo electrónico de contacto (opcional)">
+          <Input
+            name="email"
+            type="email"
+            maxLength={160}
+            placeholder="contacto@museo.org"
+            defaultValue={email ?? ""}
+          />
+        </Field>
+        <Field label="Sitio web principal (opcional)">
+          <Input
+            name="website"
+            type="url"
+            maxLength={255}
+            placeholder="https://museo.org"
+            defaultValue={website ?? ""}
+          />
+        </Field>
+      </Box>
+
+      <Accordion
+        disableGutters
+        elevation={0}
+        slotProps={{ transition: { unmountOnExit: false } }}
+        sx={{
+          border: "1px solid #e2e8e4",
+          borderRadius: "10px !important",
+          bgcolor: "#fafaf7",
+          "&::before": { display: "none" },
+        }}
+      >
+        <AccordionSummary expandIcon={<ChevronDown size={18} aria-hidden="true" />}>
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+            Horarios estructurados por día (opcional)
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ pt: 0 }}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: 1.5,
+            }}
+          >
+            {WEEK_DAYS.map(({ key, label }) => (
+              <Field key={key} label={label}>
+                <Input
+                  name={`schedule_${key}`}
+                  maxLength={80}
+                  placeholder="Ej. 9:00 a. m. – 6:00 p. m. o Cerrado"
+                  defaultValue={schedule?.[key] ?? ""}
+                />
+              </Field>
+            ))}
+          </Box>
+        </AccordionDetails>
+      </Accordion>
+
+      <Accordion
+        disableGutters
+        elevation={0}
+        slotProps={{ transition: { unmountOnExit: false } }}
+        sx={{
+          border: "1px solid #e2e8e4",
+          borderRadius: "10px !important",
+          bgcolor: "#fafaf7",
+          "&::before": { display: "none" },
+        }}
+      >
+        <AccordionSummary expandIcon={<ChevronDown size={18} aria-hidden="true" />}>
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+            Redes sociales independientes (opcional)
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ pt: 0 }}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: 1.5,
+            }}
+          >
+            {SOCIAL_NETWORKS.map(({ key, label, placeholder }) => (
+              <Field key={key} label={label}>
+                <Input
+                  name={`social_${key}`}
+                  type="url"
+                  maxLength={255}
+                  placeholder={placeholder}
+                  defaultValue={socialLinks?.[key] ?? ""}
+                />
+              </Field>
+            ))}
+          </Box>
+        </AccordionDetails>
+      </Accordion>
+
+      <Box sx={{ display: "grid", gap: 1.5 }}>
+        <Box>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+            Accesibilidad (opcional)
+          </Typography>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+            {PLACE_ACCESSIBILITY_OPTIONS.map((opt) => {
+              const active = accessibility.includes(opt.value);
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  clickable
+                  size="small"
+                  color={active ? "secondary" : "default"}
+                  variant={active ? "filled" : "outlined"}
+                  onClick={() => toggleItem(accessibility, opt.value, onAccessibilityChange)}
+                />
+              );
+            })}
+          </Box>
         </Box>
+        <Box>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+            Servicios disponibles (opcional)
+          </Typography>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+            {PLACE_SERVICE_OPTIONS.map((opt) => {
+              const active = services.includes(opt.value);
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  clickable
+                  size="small"
+                  color={active ? "secondary" : "default"}
+                  variant={active ? "filled" : "outlined"}
+                  onClick={() => toggleItem(services, opt.value, onServicesChange)}
+                />
+              );
+            })}
+          </Box>
+        </Box>
+      </Box>
+
+      <Box sx={{ display: "grid", gap: 1.25 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          Galería de fotografías ({gallery.length}/12, opcional)
+        </Typography>
+        {gallery.length > 0 && (
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
+              gap: 1.25,
+            }}
+          >
+            {gallery.map((item) => (
+              <Box
+                key={item.id}
+                sx={{
+                  position: "relative",
+                  borderRadius: 1.5,
+                  overflow: "hidden",
+                  border: "1px solid #d9e1dc",
+                  aspectRatio: "4 / 3",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.url}
+                  alt={item.alt || "Foto de galería"}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
+                <IconButton
+                  type="button"
+                  size="small"
+                  aria-label="Quitar fotografía de la galería"
+                  onClick={() => onGalleryChange(gallery.filter((g) => g.id !== item.id))}
+                  sx={{
+                    position: "absolute",
+                    top: 4,
+                    right: 4,
+                    bgcolor: "rgba(18, 43, 35, 0.85)",
+                    color: "#fff",
+                    "&:hover": { bgcolor: "#ac421d" },
+                  }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </IconButton>
+              </Box>
+            ))}
+          </Box>
+        )}
+        {gallery.length < 12 && (
+          <ImageUploader
+            kind="PLACE"
+            showPreview={false}
+            onUploaded={(url, mediaId) => {
+              if (mediaId && !gallery.some((g) => g.id === mediaId)) {
+                onGalleryChange([...gallery, { id: mediaId, url, alt: null }]);
+              }
+            }}
+          />
+        )}
       </Box>
 
       <Accordion

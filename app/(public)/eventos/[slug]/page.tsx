@@ -48,16 +48,16 @@ export default async function EventPage({
   searchParams: Promise<EventParams>;
   params: Promise<{ slug: string }>;
 }) {
-  const event = await findEvent((await params).slug);
+  const [{ slug }, actor] = await Promise.all([params, currentActor()]);
+  const event = await eventService.findPublicBySlug(slug, Boolean(actor));
   if (!event) notFound();
   const now = new Date();
   const query = await searchParams;
   const search = new URLSearchParams(eventParams(query)).toString();
-  const [point, actor] = await Promise.all([
+  const [point, saved] = await Promise.all([
     event.place ? placeRepository.coordinates(event.place.id) : Promise.resolve(undefined),
-    currentActor(),
+    actor ? favoriteService.has(actor.id, "event", event.id) : Promise.resolve(false),
   ]);
-  const saved = actor ? await favoriteService.has(actor.id, "event", event.id) : false;
 
   const occurrence =
     event.occurrences.find((o) => o.id === query.session) ??
@@ -82,7 +82,9 @@ export default async function EventPage({
         : event.modality === "HYBRID"
           ? "https://schema.org/MixedEventAttendanceMode"
           : "https://schema.org/OfflineEventAttendanceMode",
-    eventStatus: "https://schema.org/EventScheduled",
+    eventStatus: occurrence?.isRescheduled
+      ? "https://schema.org/EventRescheduled"
+      : "https://schema.org/EventScheduled",
     isAccessibleForFree: priceValue === 0,
     ...(absoluteImage ? { image: absoluteImage } : {}),
     startDate: occurrence?.startsAt.toISOString(),
@@ -103,7 +105,15 @@ export default async function EventPage({
             addressLocality: event.place.city.name,
           },
         }
-      : undefined,
+      : event.modality === "VIRTUAL"
+        ? {
+            "@type": "VirtualLocation",
+            url:
+              !event.virtualUrlPrivate && event.virtualUrl
+                ? event.virtualUrl
+                : `${siteBase}/eventos/${event.slug}`,
+          }
+        : undefined,
   };
 
   return (
