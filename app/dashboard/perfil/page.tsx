@@ -46,6 +46,7 @@ export default async function ProfilePage() {
           organization: user.organization,
           phone: user.phone,
           website: user.website,
+          socialLinks: user.socialLinks,
           cityId: user.cityId,
           cityName: user.city ? `${user.city.name}, ${user.city.region.name}` : null,
           lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,

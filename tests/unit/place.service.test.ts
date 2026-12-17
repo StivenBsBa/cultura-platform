@@ -16,6 +16,9 @@ vi.mock("@/lib/repositories/media.repository", () => ({
 vi.mock("@/lib/repositories/category.repository", () => ({
   categoryRepository: { findUsableIds: vi.fn() },
 }));
+vi.mock("@/lib/repositories/location.repository", () => ({
+  locationRepository: { ensureCity: vi.fn().mockResolvedValue("clx0000000000000000000001") },
+}));
 import { placeRepository } from "@/lib/repositories/place.repository";
 import { categoryRepository } from "@/lib/repositories/category.repository";
 import { placeService } from "@/lib/services/place.service";

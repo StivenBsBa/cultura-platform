@@ -21,11 +21,12 @@ import { type LocationResult } from "@/components/public/location-autocomplete";
 import { EventFormFields } from "@/components/admin/event-form-fields";
 import { CoverPicker } from "@/components/places/cover-picker";
 import { PlaceFormFields, type GalleryItem } from "@/components/admin/place-form-fields";
+import type { CityDraft } from "@/lib/validations/common";
 import {
-  SOCIAL_NETWORKS,
   WEEK_DAYS,
   normalizePlaceSchedule,
   normalizePlaceSocialLinks,
+  type PlaceSocialLinks,
 } from "@/lib/content/place-attributes";
 import { type SelectedPlaceDetails } from "@/components/events/place-selector";
 import { EventDetailView } from "@/components/public/event-detail-view";
@@ -271,11 +272,15 @@ function ContentEditor({
   const [uploaderKey, setUploaderKey] = useState(0);
   const [address, setAddress] = useState(defaults?.address ?? "");
   const [cityId, setCityId] = useState(defaults?.cityId ?? "");
+  const [cityDraft, setCityDraft] = useState<CityDraft | null>(null);
   const [latitude, setLatitude] = useState<number | undefined>(defaults?.latitude);
   const [longitude, setLongitude] = useState<number | undefined>(defaults?.longitude);
   const [accessibility, setAccessibility] = useState<string[]>(initial?.accessibility ?? []);
   const [services, setServices] = useState<string[]>(initial?.services ?? []);
   const [gallery, setGallery] = useState<GalleryItem[]>(initial?.gallery ?? []);
+  const [placeSocialLinks, setPlaceSocialLinks] = useState<PlaceSocialLinks | null>(
+    normalizePlaceSocialLinks(initial?.socialLinks),
+  );
 
   useEffect(() => {
     if (!revision || !formRef.current) return;
@@ -395,9 +400,11 @@ function ContentEditor({
         setLoading(false);
         return;
       }
-      if (!cityId || selectedCategoryIds.length > 8) {
+      if ((!cityId && !cityDraft) || selectedCategoryIds.length > 8) {
         setFeedback(
-          !cityId ? "Selecciona una ciudad del catálogo." : "Elige hasta ocho categorías.",
+          !cityId && !cityDraft
+            ? "Selecciona una ciudad desde el catálogo o el mapa."
+            : "Elige hasta ocho categorías.",
         );
         setLoading(false);
         return;
@@ -412,12 +419,6 @@ function ContentEditor({
       kind === "place"
         ? normalizePlaceSchedule(
             Object.fromEntries(WEEK_DAYS.map(({ key }) => [key, form.get(`schedule_${key}`)])),
-          )
-        : undefined;
-    const placeSocialLinks =
-      kind === "place"
-        ? normalizePlaceSocialLinks(
-            Object.fromEntries(SOCIAL_NETWORKS.map(({ key }) => [key, form.get(`social_${key}`)])),
           )
         : undefined;
     const common = {
@@ -438,7 +439,8 @@ function ContentEditor({
             accessibility,
             services,
             galleryMediaIds: gallery.map((item) => item.id),
-            cityId: form.get("cityId"),
+            ...(cityId ? { cityId } : {}),
+            ...(cityDraft && !cityId ? { cityDraft } : {}),
             lat: lat ? Number(lat) : undefined,
             lng: lng ? Number(lng) : undefined,
           }
@@ -742,11 +744,12 @@ function ContentEditor({
               email={initial?.email}
               website={initial?.website}
               schedule={normalizePlaceSchedule(initial?.schedule)}
-              socialLinks={normalizePlaceSocialLinks(initial?.socialLinks)}
+              socialLinks={placeSocialLinks}
               accessibility={accessibility}
               services={services}
               gallery={gallery}
               cityId={cityId}
+              cityDraft={cityDraft}
               latitude={latitude}
               longitude={longitude}
               requiredCoordinates={!initial || initial.latitude !== undefined}
@@ -758,6 +761,11 @@ function ContentEditor({
               onCityId={(value) => {
                 markDirty();
                 setCityId(value);
+                if (value) setCityDraft(null);
+              }}
+              onCityDraft={(draft) => {
+                markDirty();
+                setCityDraft(draft);
               }}
               onCoordinates={(lat, lng) => {
                 markDirty();
@@ -779,6 +787,10 @@ function ContentEditor({
               onGalleryChange={(items) => {
                 markDirty();
                 setGallery(items);
+              }}
+              onSocialLinksChange={(links) => {
+                markDirty();
+                setPlaceSocialLinks(links);
               }}
             />
           )}
@@ -1065,17 +1077,15 @@ function ContentEditor({
                       WEEK_DAYS.map(({ key }) => [key, preview.get(`schedule_${key}`)]),
                     ),
                   ),
-                  socialLinks: normalizePlaceSocialLinks(
-                    Object.fromEntries(
-                      SOCIAL_NETWORKS.map(({ key }) => [key, preview.get(`social_${key}`)]),
-                    ),
-                  ),
+                  socialLinks: placeSocialLinks,
                   accessibility,
                   services,
                   gallery: gallery.map((item) => ({ media: item })),
                   coverMedia: coverUrl ? { url: coverUrl, alt: "Portada" } : null,
                   categories: previewCategories,
-                  cityLabel: cities.find((c) => c.id === cityId)?.name ?? "Ciudad por definir",
+                  cityLabel:
+                    cities.find((c) => c.id === cityId)?.name ??
+                    (cityDraft ? `${cityDraft.name}, ${cityDraft.region}` : "Ciudad por definir"),
                 }}
                 point={
                   latitude !== undefined &&

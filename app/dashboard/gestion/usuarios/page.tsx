@@ -10,6 +10,7 @@ import { UsersTable } from "@/components/admin/users-table";
 import { UserSearch } from "@/components/admin/user-search";
 import { PageContainer } from "@/components/ui/page-container";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { normalizePlaceSocialLinks } from "@/lib/content/place-attributes";
 import { Box, Typography } from "@mui/material";
 
 export default async function ManagedUsersPage({
@@ -29,7 +30,10 @@ export default async function ManagedUsersPage({
   };
   const [{ users, total, pages, page }, cities] = await Promise.all([
     listAccounts(actor.id, query),
-    prisma.city.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.city.findMany({
+      select: { id: true, name: true, region: { select: { name: true } } },
+      orderBy: { name: "asc" },
+    }),
   ]);
   const filters = { q: query.search, role: query.role ?? "", sort: query.sort };
   const href = (page: number) => ({
@@ -75,9 +79,13 @@ export default async function ManagedUsersPage({
       </Box>
       <UsersTable
         key={JSON.stringify([filters, page])}
-        cities={cities}
+        cities={cities.map((c) => ({
+          id: c.id,
+          label: c.region ? `${c.name}, ${c.region.name}` : c.name,
+        }))}
         initial={users.map((user) => ({
           ...user,
+          socialLinks: normalizePlaceSocialLinks(user.socialLinks),
           lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
           createdAt: user.createdAt.toISOString(),
           updatedAt: user.updatedAt.toISOString(),

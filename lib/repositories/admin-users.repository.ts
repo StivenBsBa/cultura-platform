@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { locationRepository } from "@/lib/repositories/location.repository";
 import type { AdminUsersQuery, AdminUserUpdate } from "@/lib/validations/user.schema";
 
 const selection = {
@@ -12,8 +13,9 @@ const selection = {
   organization: true,
   phone: true,
   website: true,
+  socialLinks: true,
   cityId: true,
-  city: { select: { id: true, name: true } },
+  city: { select: { id: true, name: true, region: { select: { name: true } } } },
   lastLoginAt: true,
   createdAt: true,
   updatedAt: true,
@@ -82,6 +84,10 @@ export async function changeAccount(
   version?: string | null,
 ) {
   if (actorId === id) throw Error("SELF");
+  const resolvedDraftCityId =
+    change.action === "edit" && change.data.cityDraft
+      ? await locationRepository.ensureCity(change.data.cityDraft)
+      : undefined;
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({ where: { id }, select: selection });
     if (!user) throw Error("NOT_FOUND");
@@ -114,7 +120,11 @@ export async function changeAccount(
       await record("USER_PASSWORD_RESET", {});
       return { changed: true };
     }
-    const { confirmDemotion, ...data } = change.data;
+    const { confirmDemotion, cityDraft: _cityDraft, socialLinks, ...rest } = change.data;
+    const data = {
+      ...rest,
+      ...(resolvedDraftCityId !== undefined ? { cityId: resolvedDraftCityId } : {}),
+    };
     if (user.role === "CREATOR" && data.role === "USER" && !confirmDemotion)
       throw Error("CONFIRM_DEMOTION");
     if (data.cityId) {
@@ -137,7 +147,7 @@ export async function changeAccount(
       });
       if (!media) throw Error("INVALID_AVATAR");
     }
-    const fields = (
+    const scalarFields = (
       [
         "name",
         "email",
@@ -150,10 +160,23 @@ export async function changeAccount(
         "cityId",
       ] as const
     ).filter((key) => data[key] !== undefined && data[key] !== user[key]);
+    const socialLinksChanged =
+      socialLinks !== undefined &&
+      JSON.stringify(socialLinks ?? null) !== JSON.stringify(user.socialLinks ?? null);
+    const fields: string[] = [...scalarFields, ...(socialLinksChanged ? ["socialLinks"] : [])];
     if (!fields.length) return user;
     const updated = await tx.user.update({
       where,
-      data: { ...data, updatedAt },
+      data: {
+        ...data,
+        ...(socialLinksChanged
+          ? {
+              socialLinks:
+                socialLinks === null ? Prisma.JsonNull : (socialLinks as Prisma.InputJsonValue),
+            }
+          : {}),
+        updatedAt,
+      },
       select: selection,
     });
     await record(updated.role !== user.role ? "USER_ROLE_CHANGED" : "USER_UPDATED", {

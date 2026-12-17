@@ -8,6 +8,7 @@ import {
 } from "@/components/public/location-autocomplete";
 import { PlaceMap } from "@/components/maps/place-map";
 import { Button } from "@/components/ui/button";
+import type { CityDraft } from "@/lib/validations/common";
 
 type CityOption = { id: string; name: string };
 
@@ -56,6 +57,7 @@ export function LocationPicker({
   longitude,
   onAddress,
   onCityId,
+  onCityDraft,
   onCoordinates,
   onSelectResult,
 }: {
@@ -66,6 +68,7 @@ export function LocationPicker({
   longitude?: number;
   onAddress: (value: string) => void;
   onCityId: (value: string) => void;
+  onCityDraft?: (draft: CityDraft | null) => void;
   onCoordinates: (lat: number, lng: number) => void;
   onSelectResult: (result: LocationResult) => void;
 }) {
@@ -112,6 +115,7 @@ export function LocationPicker({
       if (controller.signal.aborted) return;
       const detectedAddress = body.data?.address || body.data?.label || null;
       const detectedCityName = body.data?.city?.trim() || null;
+      const detectedRegionName = body.data?.region?.trim() || null;
       const detectedCity = detectedCityName
         ? (matchCityOption(cities, detectedCityName) ?? null)
         : null;
@@ -126,6 +130,14 @@ export function LocationPicker({
       }
       if (detectedCity && !cityId) {
         onCityId(detectedCity.id);
+        onCityDraft?.(null);
+      } else if (detectedCityName && !detectedCity && !cityId) {
+        onCityDraft?.({
+          name: detectedCityName,
+          region: detectedRegionName || detectedCityName,
+          country: "Colombia",
+          countryCode: "CO",
+        });
       }
     } catch (error) {
       if ((error as Error).name !== "AbortError") {
@@ -156,7 +168,17 @@ export function LocationPicker({
     setUnmatchedCityName(result.city && !matched ? result.city : null);
     setUnconfirmed(true);
     onSelectResult(result);
-    if (matched && !result.cityId) onCityId(matched.id);
+    if (matched) {
+      if (!result.cityId) onCityId(matched.id);
+      onCityDraft?.(null);
+    } else if (result.city?.trim()) {
+      onCityDraft?.({
+        name: result.city.trim(),
+        region: result.region?.trim() || result.city.trim(),
+        country: "Colombia",
+        countryCode: "CO",
+      });
+    }
   }
 
   function confirmSelection() {

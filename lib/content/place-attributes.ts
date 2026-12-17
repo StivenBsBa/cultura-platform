@@ -17,6 +17,9 @@ export const SOCIAL_NETWORKS = [
   { key: "youtube", label: "YouTube", placeholder: "https://youtube.com/@..." },
   { key: "tiktok", label: "TikTok", placeholder: "https://tiktok.com/@..." },
   { key: "x", label: "X / Twitter", placeholder: "https://x.com/..." },
+  { key: "linkedin", label: "LinkedIn", placeholder: "https://linkedin.com/in/..." },
+  { key: "whatsapp", label: "WhatsApp", placeholder: "https://wa.me/57..." },
+  { key: "other", label: "Otra red / enlace", placeholder: "https://..." },
 ] as const;
 
 export type SocialNetworkKey = (typeof SOCIAL_NETWORKS)[number]["key"];

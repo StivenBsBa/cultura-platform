@@ -15,7 +15,11 @@ type GeoapifyFeature = {
   formatted?: string;
   address_line1?: string;
   city?: string;
+  town?: string;
+  municipality?: string;
+  county?: string;
   state?: string;
+  region?: string;
   country_code?: string;
   result_type?: string;
   lat?: number;
@@ -43,8 +47,8 @@ function asLocation(feature: GeoapifyFeature): GeoapifyLocation | null {
       feature.result_type === "amenity" || feature.result_type === "building" ? "POI" : "ADDRESS",
     label: feature.formatted ?? feature.address_line1 ?? "Ubicación en Colombia",
     address: feature.formatted ?? feature.address_line1,
-    city: feature.city,
-    region: feature.state,
+    city: feature.city ?? feature.town ?? feature.municipality ?? feature.county,
+    region: feature.state ?? feature.region,
     latitude: feature.lat as number,
     longitude: feature.lon as number,
     source: "GEOAPIFY",

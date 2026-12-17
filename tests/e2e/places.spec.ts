@@ -242,7 +242,9 @@ test("crear, editar y publicar con PostGIS, biblioteca, RustFS y Tiptap", async 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   async function upload(cover: boolean) {
     const choose = page.waitForEvent("filechooser");
-    await button(cover ? "Seleccionar imagen" : "Imagen").click();
+    await button(cover ? "Seleccionar imagen" : "Imagen")
+      .first()
+      .click();
     const complete = page.waitForResponse((r) => r.url().endsWith("/api/v1/uploads/complete"));
     await (
       await choose
@@ -376,7 +378,7 @@ test("conserva los campos al fallar el mapa o rechazar el archivo", async ({ pag
   await page.getByLabel("Longitud").fill("0");
   await expect(page.getByText(/Mapa no disponible/)).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Seleccionar imagen" }).click();
+  await page.getByRole("button", { name: "Seleccionar imagen" }).first().click();
   await (
     await chooser
   ).setFiles({ name: "invalido.txt", mimeType: "text/plain", buffer: Buffer.from("qa") });

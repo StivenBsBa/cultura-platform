@@ -2,6 +2,7 @@ import { assertContentVersion, publicationChange } from "./content-publication";
 import { ContentStatus, Prisma } from "@/generated/prisma/client";
 import { canCreateContent, type Actor } from "@/lib/permissions";
 import { placeRepository } from "@/lib/repositories/place.repository";
+import { locationRepository } from "@/lib/repositories/location.repository";
 import { richTextForStorage } from "@/lib/content/rich-text-media";
 import {
   assertCategoryScope,
@@ -51,6 +52,9 @@ export const placeService = {
     await assertCategoryScope(input.categoryIds, "PLACE");
     const initialStatus = input.status ?? ContentStatus.DRAFT;
     if (initialStatus === "ARCHIVED") throw new Error("FORBIDDEN");
+    const resolvedCityId =
+      input.cityId ?? (input.cityDraft ? await locationRepository.ensureCity(input.cityDraft) : "");
+    if (!resolvedCityId) throw new Error("INVALID_CITY");
     return placeRepository.create(
       {
         name: input.name,
@@ -97,7 +101,7 @@ export const placeService = {
             }
           : {}),
         author: { connect: { id: actor.id } },
-        city: { connect: { id: input.cityId } },
+        city: { connect: { id: resolvedCityId } },
         categories: {
           create: input.categoryIds.map((categoryId) => ({
             category: { connect: { id: categoryId } },
@@ -123,6 +127,7 @@ export const placeService = {
       lng,
       categoryIds,
       cityId,
+      cityDraft,
       coverMediaId,
       content,
       schedule,
@@ -130,6 +135,8 @@ export const placeService = {
       galleryMediaIds,
       ...rest
     } = input;
+    const resolvedCityId =
+      cityId ?? (cityDraft ? await locationRepository.ensureCity(cityDraft) : undefined);
     const data: Prisma.PlaceUpdateInput = {
       ...rest,
       ...fields,
@@ -150,7 +157,7 @@ export const placeService = {
                 : (richTextForStorage(content) as Prisma.InputJsonValue),
           }
         : {}),
-      ...(cityId !== undefined ? { city: { connect: { id: cityId } } } : {}),
+      ...(resolvedCityId !== undefined ? { city: { connect: { id: resolvedCityId } } } : {}),
       ...(coverMediaId !== undefined
         ? {
             coverMedia: coverMediaId ? { connect: { id: coverMediaId } } : { disconnect: true },

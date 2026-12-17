@@ -108,13 +108,17 @@ const Bucket = process.env.S3_BUCKET;
 const cityId = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
 const regionId = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
 const countryId = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
+const cat1Id = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
+const cat2Id = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
+const cat1Slug = `qa-cat-1-${run}`;
+const cat2Slug = `qa-cat-2-${run}`;
 const geoSlug = `qa-${run}`;
 const countryCode = run.replaceAll("-", "").slice(0, 2).toUpperCase();
 const artifactFile = `/tmp/cultura-security-${run}.jsonl`;
 console.log("E2E run", run);
 try {
   sql(
-    `INSERT INTO "Country" (id,name,code,slug) VALUES ('${countryId}','QA ${run}','${countryCode}','${geoSlug}'); INSERT INTO "Region" (id,name,slug,"countryId") VALUES ('${regionId}','QA ${run}','${geoSlug}','${countryId}'); INSERT INTO "City" (id,name,slug,"regionId") VALUES ('${cityId}','QA ${run}','${geoSlug}','${regionId}');`,
+    `INSERT INTO "Country" (id,name,code,slug) VALUES ('${countryId}','QA ${run}','${countryCode}','${geoSlug}'); INSERT INTO "Region" (id,name,slug,"countryId") VALUES ('${regionId}','QA ${run}','${geoSlug}','${countryId}'); INSERT INTO "City" (id,name,slug,"regionId") VALUES ('${cityId}','QA ${run}','${geoSlug}','${regionId}'); INSERT INTO "Category" (id,name,slug,description,"updatedAt") VALUES ('${cat1Id}','QA Categoría 1','${cat1Slug}','Categoría temporal E2E',now()),('${cat2Id}','QA Categoría 2','${cat2Slug}','Segunda categoría temporal E2E',now());`,
   );
   for (const role of ["creator", "outsider", "peer", ...(createAdminFixture ? ["admin"] : [])]) {
     const id = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
@@ -201,6 +205,7 @@ try {
           E2E_PEER_EMAIL: email("peer"),
           E2E_AVATAR_EMAIL: email("avatar"),
           E2E_CATALOG_EMAIL: email("catalog"),
+          E2E_CATEGORY_SLUG: cat1Slug,
         },
       },
     );
@@ -256,6 +261,7 @@ try {
     DELETE FROM "Place" WHERE "authorId" IN (${targets});
     DELETE FROM "MediaAsset" WHERE "ownerId" IN (${targets});
     DELETE FROM "User" WHERE id IN (${targets});
+    DELETE FROM "Category" WHERE id IN ('${cat1Id}','${cat2Id}');
     DELETE FROM "City" WHERE id='${cityId}';
     DELETE FROM "Region" WHERE id='${regionId}';
     DELETE FROM "Country" WHERE id='${countryId}';

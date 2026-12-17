@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { FormField, Input, Select, Textarea } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
 import { ActionGroup } from "@/components/ui/entity-card";
+import { CityAutocomplete } from "@/components/public/city-autocomplete";
+import { SocialLinksDisplay, SocialLinksField } from "@/components/ui/social-links-field";
+import { normalizePlaceSocialLinks, type PlaceSocialLinks } from "@/lib/content/place-attributes";
+import type { CityDraft } from "@/lib/validations/common";
 import { formatRoleLabel } from "@/lib/utils/user-role";
 
 export type Account = {
@@ -17,8 +21,9 @@ export type Account = {
   organization?: string | null;
   phone?: string | null;
   website?: string | null;
+  socialLinks?: PlaceSocialLinks | null;
   cityId?: string | null;
-  city?: { id: string; name: string } | null;
+  city?: { id: string; name: string; region?: { name: string } | null } | null;
   lastLoginAt?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -48,9 +53,11 @@ function makeInitialDraft(user: Account) {
     role: user.role,
     image: user.image,
     organization: user.organization ?? "",
-    cityId: user.cityId ?? "",
+    cityId: user.cityId ?? null,
+    cityDraft: null as CityDraft | null,
     phone: user.phone ?? "",
     website: user.website ?? "",
+    socialLinks: normalizePlaceSocialLinks(user.socialLinks),
     bio: user.bio ?? "",
   };
 }
@@ -74,7 +81,7 @@ export function UserProfileModal({
   onDone,
 }: {
   user: Account;
-  cities?: Array<{ id: string; name: string }>;
+  cities?: Array<{ id: string; label: string }>;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -86,17 +93,30 @@ export function UserProfileModal({
   const dependencies = !!(events || places || mediaAssets || user.image);
   const favorites = eventFavorites + placeFavorites;
   const summary = `${events} eventos · ${places} lugares · ${mediaAssets} imágenes · ${favorites} favoritos`;
+  const initialCityLabel = user.city
+    ? user.city.region
+      ? `${user.city.name}, ${user.city.region.name}`
+      : user.city.name
+    : "";
+  const initialSocialLinks = normalizePlaceSocialLinks(user.socialLinks);
 
-  const changes: Record<string, string | null> = {};
+  const changes: Record<string, unknown> = {};
   if (draft.name.trim() !== user.name) changes.name = draft.name;
   if (draft.email.trim().toLowerCase() !== user.email.toLowerCase()) changes.email = draft.email;
   if (draft.role !== user.role) changes.role = draft.role;
   if (draft.image !== user.image) changes.image = draft.image;
   if (draft.organization.trim() !== (user.organization ?? ""))
     changes.organization = draft.organization.trim() || null;
-  if (draft.cityId !== (user.cityId ?? "")) changes.cityId = draft.cityId || null;
+  if (draft.cityDraft) {
+    changes.cityDraft = draft.cityDraft;
+  } else if ((draft.cityId ?? null) !== (user.cityId ?? null)) {
+    changes.cityId = draft.cityId || null;
+  }
   if (draft.phone.trim() !== (user.phone ?? "")) changes.phone = draft.phone.trim() || null;
   if (draft.website.trim() !== (user.website ?? "")) changes.website = draft.website.trim() || null;
+  if (JSON.stringify(draft.socialLinks ?? null) !== JSON.stringify(initialSocialLinks ?? null)) {
+    changes.socialLinks = draft.socialLinks;
+  }
   if (draft.bio.trim() !== (user.bio ?? "")) changes.bio = draft.bio.trim() || null;
 
   function go(next: Mode) {
@@ -234,7 +254,7 @@ export function UserProfileModal({
                 Ciudad
               </Typography>
               <Typography component="dd" variant="body2" sx={{ m: 0 }}>
-                {user.city?.name ? user.city.name : <EmptyValue />}
+                {initialCityLabel ? initialCityLabel : <EmptyValue />}
               </Typography>
             </Box>
             <Box>
@@ -296,6 +316,23 @@ export function UserProfileModal({
                   <EmptyValue />
                 )}
               </Typography>
+            </Box>
+            <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Redes sociales
+              </Typography>
+              <Box component="dd" sx={{ m: 0, mt: 0.5 }}>
+                {initialSocialLinks && Object.keys(initialSocialLinks).length > 0 ? (
+                  <SocialLinksDisplay value={initialSocialLinks} />
+                ) : (
+                  <EmptyValue />
+                )}
+              </Box>
             </Box>
             <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
               <Typography
@@ -379,21 +416,20 @@ export function UserProfileModal({
                     <option value="CREATOR">Creador</option>
                   </Select>
                 </FormField>
-                <FormField label="Ciudad (opcional)" htmlFor="account-city">
-                  <Select
-                    native
-                    id="account-city"
-                    value={draft.cityId}
-                    onChange={(e) => setDraft({ ...draft, cityId: String(e.target.value) })}
-                  >
-                    <option value="">Sin ciudad seleccionada</option>
-                    {cities.map((city) => (
-                      <option key={city.id} value={city.id}>
-                        {city.name}
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
+                <CityAutocomplete
+                  label="Ciudad (opcional)"
+                  initialCityId={draft.cityId}
+                  initialLabel={initialCityLabel}
+                  cities={cities}
+                  disabled={busy}
+                  onChange={(sel) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      cityId: sel.cityId,
+                      cityDraft: sel.cityDraft,
+                    }))
+                  }
+                />
                 <FormField
                   label="Organización o colectivo (opcional)"
                   htmlFor="account-organization"
@@ -418,7 +454,7 @@ export function UserProfileModal({
                 </FormField>
                 <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
                   <FormField
-                    label="Sitio web o red principal (opcional)"
+                    label="Sitio web principal (opcional)"
                     htmlFor="account-website"
                     hint="Debe iniciar con https:// o http://"
                   >
@@ -431,6 +467,14 @@ export function UserProfileModal({
                       onChange={(e) => setDraft({ ...draft, website: e.target.value })}
                     />
                   </FormField>
+                </Box>
+                <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                  <SocialLinksField
+                    label="Redes sociales (opcional)"
+                    value={draft.socialLinks}
+                    disabled={busy}
+                    onChange={(next) => setDraft((prev) => ({ ...prev, socialLinks: next }))}
+                  />
                 </Box>
                 <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
                   <FormField

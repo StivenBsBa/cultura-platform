@@ -93,8 +93,8 @@ export async function provisionInitialAdmin(client, input, hashFn = hashAdminPas
     }
 
     const passwordHash = await hashFn(password);
-    const id = crypto.randomUUID();
-    const auditId = crypto.randomUUID();
+    const id = "c" + crypto.randomBytes(12).toString("hex");
+    const auditId = "c" + crypto.randomBytes(12).toString("hex");
 
     await client.query(
       `INSERT INTO "User" (

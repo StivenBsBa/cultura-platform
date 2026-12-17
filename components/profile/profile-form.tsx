@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUploader } from "@/components/admin/image-uploader";
-import { FormField, Input, Select, Textarea } from "@/components/ui/form-field";
+import { FormField, Input, Textarea } from "@/components/ui/form-field";
+import { CityAutocomplete } from "@/components/public/city-autocomplete";
+import { SocialLinksField } from "@/components/ui/social-links-field";
+import type { PlaceSocialLinks } from "@/lib/content/place-attributes";
+import type { CityDraft } from "@/lib/validations/common";
 import { Button } from "@/components/ui/button";
 import { roleLabels } from "@/lib/utils/user-role";
 import { Alert, Avatar, Box, Button as MuiButton, Chip, Typography } from "@mui/material";
@@ -17,6 +21,7 @@ export function ProfileForm({
   organization,
   phone,
   website,
+  socialLinks,
   cityId,
   cities = [],
   autoFocusName = false,
@@ -30,6 +35,7 @@ export function ProfileForm({
   organization?: string | null;
   phone?: string | null;
   website?: string | null;
+  socialLinks?: PlaceSocialLinks | null;
   cityId?: string | null;
   cities?: Array<{ id: string; name: string }>;
   autoFocusName?: boolean;
@@ -41,7 +47,11 @@ export function ProfileForm({
   const [currentOrg, setOrg] = useState(organization ?? "");
   const [currentPhone, setPhone] = useState(phone ?? "");
   const [currentWebsite, setWebsite] = useState(website ?? "");
+  const [currentSocialLinks, setSocialLinks] = useState<PlaceSocialLinks | null>(
+    socialLinks ?? null,
+  );
   const [currentCityId, setCityId] = useState(cityId ?? "");
+  const [currentCityDraft, setCityDraft] = useState<CityDraft | null>(null);
   const [status, setStatus] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -55,6 +65,9 @@ export function ProfileForm({
     }
   }, [autoFocusName]);
 
+  const socialChanged =
+    JSON.stringify(currentSocialLinks ?? null) !== JSON.stringify(socialLinks ?? null);
+
   const changed =
     currentName.trim() !== name ||
     currentImage !== (image ?? "") ||
@@ -62,7 +75,9 @@ export function ProfileForm({
     currentOrg.trim() !== (organization ?? "") ||
     currentPhone.trim() !== (phone ?? "") ||
     currentWebsite.trim() !== (website ?? "") ||
-    currentCityId !== (cityId ?? "");
+    socialChanged ||
+    currentCityId !== (cityId ?? "") ||
+    currentCityDraft !== null;
 
   function cancel() {
     if (!changed) {
@@ -75,7 +90,9 @@ export function ProfileForm({
     setOrg(organization ?? "");
     setPhone(phone ?? "");
     setWebsite(website ?? "");
+    setSocialLinks(socialLinks ?? null);
     setCityId(cityId ?? "");
+    setCityDraft(null);
     setStatus("");
     setUploadStatus("");
     setUploaderResetKey((key) => key + 1);
@@ -92,7 +109,7 @@ export function ProfileForm({
     setLoading(true);
     setStatus("");
     try {
-      const payload: Record<string, string | null> = {};
+      const payload: Record<string, unknown> = {};
       if (currentName.trim() !== name) payload.name = currentName.trim();
       if (currentImage !== (image ?? "")) payload.image = currentImage || null;
       if (currentBio.trim() !== (bio ?? "")) payload.bio = currentBio.trim() || null;
@@ -101,7 +118,12 @@ export function ProfileForm({
       if (currentPhone.trim() !== (phone ?? "")) payload.phone = currentPhone.trim() || null;
       if (currentWebsite.trim() !== (website ?? ""))
         payload.website = currentWebsite.trim() || null;
-      if (currentCityId !== (cityId ?? "")) payload.cityId = currentCityId || null;
+      if (socialChanged) payload.socialLinks = currentSocialLinks;
+      if (currentCityDraft) {
+        payload.cityDraft = currentCityDraft;
+      } else if (currentCityId !== (cityId ?? "")) {
+        payload.cityId = currentCityId || null;
+      }
 
       const response = await fetch("/api/v1/users/me", {
         method: "PATCH",
@@ -125,6 +147,8 @@ export function ProfileForm({
       setOrg(currentOrg.trim());
       setPhone(currentPhone.trim());
       setWebsite(currentWebsite.trim());
+      setCityDraft(null);
+      if (result?.data?.cityId) setCityId(result.data.cityId);
       setStatus("Perfil actualizado correctamente.");
       router.refresh();
     } catch {
@@ -301,25 +325,21 @@ export function ProfileForm({
           />
         </FormField>
 
-        <FormField label="Ciudad (opcional)" htmlFor="profile-city">
-          <Select
-            native
-            id="profile-city"
-            value={currentCityId}
+        <Box sx={{ minWidth: 0 }}>
+          <CityAutocomplete
+            key={uploaderResetKey}
+            label="Ciudad (opcional)"
+            initialCityId={cityId ?? null}
+            initialLabel={cities.find((c) => c.id === cityId)?.name ?? ""}
+            cities={cities.map((c) => ({ id: c.id, label: c.name }))}
             disabled={loading}
-            onChange={(event) => {
-              setCityId(String(event.target.value));
+            onChange={(selection) => {
+              setCityId(selection.cityId ?? "");
+              setCityDraft(selection.cityDraft);
               setStatus("");
             }}
-          >
-            <option value="">Sin ciudad seleccionada</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+          />
+        </Box>
 
         <FormField
           label="Teléfono / WhatsApp (opcional)"
@@ -343,7 +363,7 @@ export function ProfileForm({
 
         <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
           <FormField
-            label="Sitio web o red principal (opcional)"
+            label="Sitio web principal (opcional)"
             htmlFor="profile-website"
             hint="Debe iniciar con https:// o http://"
           >
@@ -361,6 +381,18 @@ export function ProfileForm({
               autoComplete="url"
             />
           </FormField>
+        </Box>
+
+        <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+          <SocialLinksField
+            label="Redes sociales (opcional)"
+            value={currentSocialLinks}
+            disabled={loading}
+            onChange={(next) => {
+              setSocialLinks(next);
+              setStatus("");
+            }}
+          />
         </Box>
       </Box>
 

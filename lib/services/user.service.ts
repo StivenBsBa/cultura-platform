@@ -1,16 +1,46 @@
+import { Prisma } from "@/generated/prisma/client";
 import { changeAccount } from "@/lib/repositories/admin-users.repository";
 import { hashPassword } from "@/lib/auth/password";
 import { userRepository } from "@/lib/repositories/user.repository";
+import { locationRepository } from "@/lib/repositories/location.repository";
+import type { CityDraft } from "@/lib/validations/common";
 
 export const userService = {
-  async register(input: { name: string; email: string; password: string }) {
+  async register(input: {
+    name: string;
+    email: string;
+    password: string;
+    bio?: string | null;
+    organization?: string | null;
+    phone?: string | null;
+    website?: string | null;
+    socialLinks?: Record<string, string | undefined> | null;
+    cityId?: string | null;
+    cityDraft?: CityDraft | null;
+  }) {
     const email = input.email.trim().toLowerCase();
     const passwordHash = await hashPassword(input.password);
+    const resolvedCityId =
+      input.cityId ??
+      (input.cityDraft ? await locationRepository.ensureCity(input.cityDraft) : undefined);
     try {
       return await userRepository.create({
         name: input.name.trim(),
         email,
         passwordHash,
+        ...(input.bio !== undefined ? { bio: input.bio } : {}),
+        ...(input.organization !== undefined ? { organization: input.organization } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.website !== undefined ? { website: input.website } : {}),
+        ...(input.socialLinks !== undefined
+          ? {
+              socialLinks:
+                input.socialLinks === null
+                  ? Prisma.JsonNull
+                  : (input.socialLinks as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(resolvedCityId !== undefined ? { cityId: resolvedCityId } : {}),
         // Nunca aceptar un rol proveniente del registro público.
       });
     } catch (error) {
@@ -31,9 +61,15 @@ export const userService = {
       organization?: string | null;
       phone?: string | null;
       website?: string | null;
+      socialLinks?: Record<string, string | undefined> | null;
       cityId?: string | null;
+      cityDraft?: CityDraft | null;
     },
   ) {
+    const resolvedCityId =
+      input.cityDraft !== undefined && input.cityDraft !== null
+        ? await locationRepository.ensureCity(input.cityDraft)
+        : input.cityId;
     const data = {
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.image !== undefined ? { image: input.image } : {}),
@@ -41,7 +77,15 @@ export const userService = {
       ...(input.organization !== undefined ? { organization: input.organization } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
       ...(input.website !== undefined ? { website: input.website } : {}),
-      ...(input.cityId !== undefined ? { cityId: input.cityId } : {}),
+      ...(input.socialLinks !== undefined
+        ? {
+            socialLinks:
+              input.socialLinks === null
+                ? Prisma.JsonNull
+                : (input.socialLinks as Prisma.InputJsonValue),
+          }
+        : {}),
+      ...(resolvedCityId !== undefined ? { cityId: resolvedCityId } : {}),
     };
     if (input.image)
       return userRepository.updateProfileWithOwnedAvatar(id, { ...data, image: input.image });

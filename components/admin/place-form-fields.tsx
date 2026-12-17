@@ -1,11 +1,11 @@
 import { Input } from "@/components/ui/form-field";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { SocialLinksField } from "@/components/ui/social-links-field";
 import { type LocationResult } from "@/components/public/location-autocomplete";
 import { LocationPicker } from "@/components/maps/location-picker";
 import {
   PLACE_ACCESSIBILITY_OPTIONS,
   PLACE_SERVICE_OPTIONS,
-  SOCIAL_NETWORKS,
   WEEK_DAYS,
   type PlaceSchedule,
   type PlaceSocialLinks,
@@ -22,6 +22,7 @@ import {
   Typography,
 } from "@mui/material";
 import { ChevronDown, X } from "lucide-react";
+import type { CityDraft } from "@/lib/validations/common";
 
 export type GalleryItem = { id: string; url: string; alt?: string | null };
 
@@ -38,16 +39,19 @@ type Props = {
   services: string[];
   gallery: GalleryItem[];
   cityId: string;
+  cityDraft?: CityDraft | null;
   latitude?: number;
   longitude?: number;
   requiredCoordinates: boolean;
   onAddress: (value: string) => void;
   onCityId: (value: string) => void;
+  onCityDraft?: (draft: CityDraft | null) => void;
   onCoordinates: (lat: number, lng: number) => void;
   onSelect: (result: LocationResult) => void;
   onAccessibilityChange: (values: string[]) => void;
   onServicesChange: (values: string[]) => void;
   onGalleryChange: (items: GalleryItem[]) => void;
+  onSocialLinksChange: (links: PlaceSocialLinks | null) => void;
 };
 
 export function PlaceFormFields({
@@ -63,16 +67,19 @@ export function PlaceFormFields({
   services,
   gallery,
   cityId,
+  cityDraft,
   latitude,
   longitude,
   requiredCoordinates,
   onAddress,
   onCityId,
+  onCityDraft,
   onCoordinates,
   onSelect,
   onAccessibilityChange,
   onServicesChange,
   onGalleryChange,
+  onSocialLinksChange,
 }: Props) {
   function toggleItem(list: string[], value: string, onChange: (next: string[]) => void) {
     onChange(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -87,6 +94,7 @@ export function PlaceFormFields({
         longitude={longitude}
         onAddress={onAddress}
         onCityId={onCityId}
+        onCityDraft={onCityDraft}
         onCoordinates={onCoordinates}
         onSelectResult={onSelect}
       />
@@ -115,17 +123,33 @@ export function PlaceFormFields({
             options={cities}
             value={cities.find((city) => city.id === cityId) ?? null}
             getOptionLabel={(city) => city.name}
-            onChange={(_, city) => onCityId(city?.id ?? "")}
-            noOptionsText="No encontramos esa ciudad en el catálogo."
+            onChange={(_, city) => {
+              onCityId(city?.id ?? "");
+              if (city) onCityDraft?.(null);
+            }}
+            noOptionsText="Usa el buscador o el mapa arriba para detectar tu ciudad."
             renderInput={(params) => (
               <TextField
                 {...params}
-                required
+                required={!cityDraft}
                 label="Ciudad"
-                placeholder="Escribe el nombre de la ciudad…"
+                placeholder={
+                  cityDraft
+                    ? `${cityDraft.name}, ${cityDraft.region}`
+                    : "Escribe o elige en el mapa…"
+                }
               />
             )}
           />
+          {cityDraft && !cityId && (
+            <Chip
+              size="small"
+              color="secondary"
+              variant="outlined"
+              label={`Ciudad del mapa: ${cityDraft.name}, ${cityDraft.region} (se registrará al guardar)`}
+              onDelete={() => onCityDraft?.(null)}
+            />
+          )}
           <input type="hidden" name="cityId" value={cityId} />
         </Box>
       </Box>
@@ -212,44 +236,11 @@ export function PlaceFormFields({
         </AccordionDetails>
       </Accordion>
 
-      <Accordion
-        disableGutters
-        elevation={0}
-        slotProps={{ transition: { unmountOnExit: false } }}
-        sx={{
-          border: "1px solid #e2e8e4",
-          borderRadius: "10px !important",
-          bgcolor: "#fafaf7",
-          "&::before": { display: "none" },
-        }}
-      >
-        <AccordionSummary expandIcon={<ChevronDown size={18} aria-hidden="true" />}>
-          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
-            Redes sociales independientes (opcional)
-          </Typography>
-        </AccordionSummary>
-        <AccordionDetails sx={{ pt: 0 }}>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
-              gap: 1.5,
-            }}
-          >
-            {SOCIAL_NETWORKS.map(({ key, label, placeholder }) => (
-              <Field key={key} label={label}>
-                <Input
-                  name={`social_${key}`}
-                  type="url"
-                  maxLength={255}
-                  placeholder={placeholder}
-                  defaultValue={socialLinks?.[key] ?? ""}
-                />
-              </Field>
-            ))}
-          </Box>
-        </AccordionDetails>
-      </Accordion>
+      <SocialLinksField
+        label="Redes sociales (opcional)"
+        value={socialLinks}
+        onChange={onSocialLinksChange}
+      />
 
       <Box sx={{ display: "grid", gap: 1.5 }}>
         <Box>

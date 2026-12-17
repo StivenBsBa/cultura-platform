@@ -34,10 +34,11 @@ test("SEO, robots, sitemap, 404 y enlaces públicos principales", async ({ page,
   await page.goto("/login");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 
-  await page.goto("/categorias/arte");
+  const categorySlug = process.env.E2E_CATEGORY_SLUG || "arte";
+  await page.goto(`/categorias/${categorySlug}`);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
-    /\/categorias\/arte$/,
+    new RegExp(`/categorias/${categorySlug}$`),
   );
   await expect(page.locator("main")).not.toContainText("Publicado");
 });

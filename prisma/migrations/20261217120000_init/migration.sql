@@ -31,6 +31,7 @@ CREATE TABLE "User" (
     "organization" VARCHAR(120),
     "phone" VARCHAR(30),
     "website" VARCHAR(255),
+    "socialLinks" JSONB,
     "cityId" TEXT,
     "lastLoginAt" TIMESTAMPTZ(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

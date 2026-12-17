@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { cityDraftSchema } from "@/lib/validations/common";
 import { eventCreateSchema, eventQuerySchema } from "@/lib/validations/event.schema";
 import { placeCreateSchema, placeQuerySchema } from "@/lib/validations/place.schema";
+import { profileUpdateSchema, registerSchema } from "@/lib/validations/user.schema";
 
 const validOccurrence = {
   startsAt: "2030-05-10T18:00:00-05:00",
@@ -90,5 +92,47 @@ describe("validaciones extendidas de eventos y lugares (Etapa 4)", () => {
       accessibility: "rampa",
       services: "wifi",
     });
+  });
+
+  it("permite cityDraft dinámico en lugares, perfil y registro", () => {
+    const draft = cityDraftSchema.parse({ name: "  Medellín ", region: " Antioquia " });
+    expect(draft).toEqual({
+      name: "Medellín",
+      region: "Antioquia",
+      country: "Colombia",
+      countryCode: "CO",
+    });
+
+    const placeWithDraft = placeCreateSchema.safeParse({
+      name: "Museo de Arte Contemporáneo",
+      summary: "Espacio cultural con exposiciones de arte contemporáneo.",
+      address: "Carrera 44 # 19A-100",
+      cityDraft: { name: "Medellín", region: "Antioquia" },
+      lat: 6.224,
+      lng: -75.574,
+    });
+    expect(placeWithDraft.success).toBe(true);
+
+    const placeWithoutCity = placeCreateSchema.safeParse({
+      name: "Museo Sin Ciudad",
+      summary: "Espacio cultural sin ciudad ni borrador de ciudad.",
+      address: "Carrera 44 # 19A-100",
+      lat: 6.224,
+      lng: -75.574,
+    });
+    expect(placeWithoutCity.success).toBe(false);
+
+    expect(
+      profileUpdateSchema.safeParse({ cityDraft: { name: "Cali", region: "Valle del Cauca" } })
+        .success,
+    ).toBe(true);
+    expect(
+      registerSchema.safeParse({
+        name: "Ana Pérez",
+        email: "ana@cultura.org",
+        password: "PasswordSegura123!",
+        cityDraft: { name: "Bogotá", region: "Bogotá D.C." },
+      }).success,
+    ).toBe(true);
   });
 });

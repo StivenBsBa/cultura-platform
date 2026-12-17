@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Box, Chip, Paper, Stack, Typography } from "@mui/material";
 import { CalendarDays, Clock, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { SocialLinksDisplay } from "@/components/ui/social-links-field";
 import {
   ACCESSIBILITY_LABELS,
   SERVICE_LABELS,
-  SOCIAL_NETWORKS,
   WEEK_DAYS,
   normalizePlaceSchedule,
   normalizePlaceSocialLinks,
@@ -422,18 +422,8 @@ export function PlaceDetailView({
               </Box>
             )}
             {socialLinks && (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, pt: 0.5 }}>
-                {SOCIAL_NETWORKS.filter(({ key }) => socialLinks[key]).map(({ key, label }) => (
-                  <a
-                    key={key}
-                    href={socialLinks[key]}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <Chip size="small" label={label} variant="outlined" clickable />
-                  </a>
-                ))}
+              <Box sx={{ pt: 0.5 }}>
+                <SocialLinksDisplay value={socialLinks} />
               </Box>
             )}
           </Stack>

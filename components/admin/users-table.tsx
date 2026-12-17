@@ -11,7 +11,7 @@ export function UsersTable({
   cities = [],
 }: {
   initial: Account[];
-  cities?: Array<{ id: string; name: string }>;
+  cities?: Array<{ id: string; label: string }>;
 }) {
   const [selected, setSelected] = useState<Account | null>(null);
   const [message, setMessage] = useState("");

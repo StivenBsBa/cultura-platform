@@ -67,6 +67,37 @@ npm run admin:create
 
 El script solicita nombre, correo y contraseña de forma interactiva (con entrada oculta y validación de contraseña fuerte), solo funciona si aún no existe un `ADMIN`, no permite elevar cuentas existentes y registra `CREATE_INITIAL_ADMIN` en `AuditLog`. Una vez creado el administrador, queda deshabilitado automáticamente.
 
+### Verificar que todo responda y funcione
+
+Después de levantar el entorno (`docker compose up -d --build --wait`), comprueba cada capa con estos comandos:
+
+```bash
+# 1. Servicios Docker saludables (app, postgres, redis, rustfs)
+docker compose ps
+
+# 2. PostgreSQL + PostGIS y migración inicial sincronizada
+npx prisma migrate status
+docker compose exec -T postgres psql -U cultura_runtime -d cultura_platform -c "SELECT PostGIS_Version();"
+
+# 3. Redis autenticado respondiendo PONG
+docker compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'
+
+# 4. RustFS respondiendo healthcheck y consistencia PostgreSQL ↔ RustFS
+curl -fsS http://localhost:9000/health && echo "RustFS OK"
+node scripts/media-report.mjs
+
+# 5. Next.js respondiendo HTTP 200 en rutas públicas y autenticación
+for r in / /eventos /lugares /categorias /login /registro /robots.txt /sitemap.xml; do
+  printf "%-14s -> HTTP %s\n" "$r" "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000${r}")"
+done
+
+# 6. Suites automatizadas (unitarias, integración y concurrencia multimedia)
+npm run test
+node scripts/test-e2e-local.mjs --concurrency
+```
+
+Si los 4 servicios figuran como `healthy`, `prisma migrate status` indica `Database schema is up to date!`, todas las rutas responden `HTTP 200` y puedes iniciar sesión en `http://localhost:3000/login` con el `ADMIN` aprovisionado, la instalación está lista para operar.
+
 ## Variables de entorno
 
 Copie `.env.example`; no suba `.env`.
@@ -79,7 +110,7 @@ Copie `.env.example`; no suba `.env`.
 | `MIGRATOR_PW`                     | Compose               | Contraseña del rol local de migraciones                            | Secreto generado                                            |
 | `RUNTIME_PW`                      | Compose               | Contraseña del rol local de la aplicación                          | Secreto generado                                            |
 | `DATABASE_URL`                    | Next.js en WSL        | Conexión runtime                                                   | `cultura_runtime`                                           |
-| `MIGRATION_DATABASE_URL`          | Prisma CLI en WSL     | Migraciones, seed y Prisma Studio                                  | `cultura_migrator`                                          |
+| `MIGRATION_DATABASE_URL`          | Prisma CLI en WSL     | Migraciones, provisión de ADMIN y Prisma Studio                    | `cultura_migrator`                                          |
 | `EXTERNAL_RUNTIME_DATABASE_URL`   | No                    | Override externo runtime para Compose                              | `cultura_runtime`                                           |
 | `EXTERNAL_MIGRATION_DATABASE_URL` | No                    | Override externo migrator para Compose                             | `cultura_migrator`                                          |
 | `AUTH_SECRET`                     | Sí                    | Secreto Auth.js                                                    | `openssl rand -hex 32`                                      |
@@ -211,7 +242,7 @@ Flujo: `LocationAutocomplete` → `/api/v1/locations/search` → Zod → `Locati
 
 Flujo: archivo → `/api/v1/uploads/presign` → PUT directo a RustFS → `/api/v1/uploads/complete` → `MediaAsset` → metadata en PostgreSQL y archivo físico en RustFS.
 
-PostgreSQL no guarda binarios ni base64. `MediaAsset` contiene `url`, `objectKey`, `alt`, `mimeType`, `size`, `width`, `height`, `provider`, `ownerId` y fecha. `Event.coverMediaId` y `Place.coverMediaId` apuntan a MediaAsset.
+PostgreSQL no guarda binarios ni base64. `MediaAsset` contiene `url`, `objectKey`, `alt`, `mimeType`, `size`, `width`, `height`, `provider`, `ownerId` y fecha. `Event.coverMediaId`, `Place.coverMediaId` y la galería `PlaceGalleryMedia` (hasta 12 fotos por lugar) apuntan a `MediaAsset`.
 
 Tiptap guarda JSON estructurado: `mediaId` → MediaAsset → objectKey → RustFS. No guarde base64 ni URLs firmadas expirables; editor, preview y página pública usan esa referencia.
 
@@ -225,7 +256,9 @@ La API local es `http://localhost:9000`. La consola está en puerto interno 9001
 
 ## Permisos, comandos y soporte
 
-El registro crea cuentas `USER`. Solo el único `ADMIN` asigna `CREATOR`. Cada creador gestiona sus propios eventos, lugares e imágenes. Administración gestiona todo el catálogo.
+El registro público en `/registro` solicita únicamente los campos esenciales (nombre, correo y contraseña) e incluye un bloque opcional desplegable para completar organización, ciudad, teléfono, sitio web y biografía desde el alta; crea cuentas `USER`. Todos los roles (`USER`, `CREATOR` y `ADMIN`) pueden completar o editar su perfil y subir su avatar en `/dashboard/perfil`. Solo el único `ADMIN` (aprovisionado manualmente vía `scripts/create-admin.mjs`) asigna `CREATOR` y gestiona otras cuentas en `/dashboard/gestion/usuarios`. Cada creador gestiona sus propios eventos, lugares e imágenes; administración gestiona todo el catálogo.
+
+Los eventos admiten modalidades `IN_PERSON` (requiere lugar físico), `VIRTUAL` (sin lugar físico obligatorio) y `HYBRID` (lugar físico + acceso virtual), con soporte para enlace de transmisión privado (`virtualUrlPrivate`, oculto a visitantes anónimos y JSON-LD) y ocurrencias reprogramadas (`isRescheduled`). Los lugares incluyen dirección, coordenadas PostGIS, contacto (`phone`, `email`), sitio web, redes sociales independientes, horarios por día (`schedule`), accesibilidad, servicios y galería fotográfica.
 
 Los eventos y lugares se crean como borradores (`DRAFT`) o se publican directamente (`PUBLISHED`). El autor puede archivar (`ARCHIVED`) y republicar. Cuando ADMIN retira una publicación ajena, `withdrawnByAdmin` mantiene el archivo bloqueado para publicación hasta que ADMIN lo habilite. Los listados públicos solo muestran `PUBLISHED`. El editor envía `If-Match` con la fecha `updatedAt` entre comillas para detectar versiones obsoletas.
 
@@ -280,7 +313,7 @@ La prueba de concurrencia usa `tests/security/requirements.txt` y el mismo stack
 
 - Prisma no conecta: revise `DATABASE_URL`, PostgreSQL y host correcto (`localhost` host, `postgres` Docker).
 - Redis usa `127.0.0.1:6379`. Si el puerto está ocupado, revise el proceso que lo está usando.
-- Migraciones: compruebe `MIGRATION_DATABASE_URL` (rol `cultura_migrator`); bootstrap aborta si migración, grants o seed fallan.
+- Migraciones: compruebe `MIGRATION_DATABASE_URL` (rol `cultura_migrator`); bootstrap aborta si la migración o los grants fallan.
 - Presigned URL: navegador requiere `S3_PUBLIC_ENDPOINT`, no `rustfs:9000`; confirme CORS y API 9000.
 - Geoapify externo requiere una `GEOAPIFY_API_KEY` válida en el entorno del servidor.
 - Tiptap: complete upload y use `mediaId`.

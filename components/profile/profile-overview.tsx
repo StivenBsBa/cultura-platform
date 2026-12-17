@@ -23,6 +23,8 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { ImageUploader } from "@/components/admin/image-uploader";
+import { SocialLinksDisplay } from "@/components/ui/social-links-field";
+import { normalizePlaceSocialLinks } from "@/lib/content/place-attributes";
 import { roleLabels } from "@/lib/utils/user-role";
 import { ProfileForm } from "./profile-form";
 
@@ -36,6 +38,7 @@ export type ProfileOverviewUser = {
   organization?: string | null;
   phone?: string | null;
   website?: string | null;
+  socialLinks?: unknown;
   cityId?: string | null;
   cityName?: string | null;
   lastLoginAt?: string | null;
@@ -341,6 +344,23 @@ export function ProfileOverview({
                 )}
               </InfoItem>
               <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                <Typography
+                  component="dt"
+                  variant="overline"
+                  color="text.secondary"
+                  sx={{ display: "block", mb: 0.5 }}
+                >
+                  Redes sociales
+                </Typography>
+                <Box component="dd" sx={{ m: 0 }}>
+                  {normalizePlaceSocialLinks(user.socialLinks) ? (
+                    <SocialLinksDisplay value={user.socialLinks} />
+                  ) : (
+                    <EmptyValue />
+                  )}
+                </Box>
+              </Box>
+              <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
                 <Typography component="dt" variant="overline" color="text.secondary">
                   Biografía
                 </Typography>
@@ -365,6 +385,7 @@ export function ProfileOverview({
             organization={user.organization}
             phone={user.phone}
             website={user.website}
+            socialLinks={normalizePlaceSocialLinks(user.socialLinks)}
             cityId={user.cityId}
             cities={cities}
             autoFocusName

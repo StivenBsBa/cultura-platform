@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationSchema } from "./common";
+import { cityDraftSchema, paginationSchema, socialLinksSchema } from "./common";
 import { Role } from "@/generated/prisma/client";
 const mediaUrlSchema = z.union([
   z
@@ -19,18 +19,6 @@ const mediaUrlSchema = z.union([
     .regex(/^\/api\/v1\/uploads\/object\?key=/),
 ]);
 
-export const registerSchema = z
-  .object({
-    name: z.string().trim().min(2).max(100),
-    email: z
-      .string()
-      .trim()
-      .email()
-      .max(254)
-      .transform((value) => value.toLowerCase()),
-    password: z.string().min(8).max(128),
-  })
-  .strict();
 const optionalText = (max: number) =>
   z.preprocess(
     (v) => (typeof v === "string" && v.trim() === "" ? null : v),
@@ -70,6 +58,26 @@ const optionalCityIdSchema = z.preprocess(
   z.string().cuid().nullable().optional(),
 );
 
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(254)
+      .transform((value) => value.toLowerCase()),
+    password: z.string().min(8).max(128),
+    bio: optionalText(300),
+    organization: optionalText(120),
+    phone: optionalPhoneSchema,
+    website: optionalWebsiteSchema,
+    socialLinks: socialLinksSchema,
+    cityId: optionalCityIdSchema,
+    cityDraft: cityDraftSchema.nullable().optional(),
+  })
+  .strict();
+
 export const profileUpdateSchema = z
   .object({
     name: z.string().trim().min(2).max(100).optional(),
@@ -78,7 +86,9 @@ export const profileUpdateSchema = z
     organization: optionalText(120),
     phone: optionalPhoneSchema,
     website: optionalWebsiteSchema,
+    socialLinks: socialLinksSchema,
     cityId: optionalCityIdSchema,
+    cityDraft: cityDraftSchema.nullable().optional(),
   })
   .strict()
   .refine(
@@ -90,7 +100,9 @@ export const profileUpdateSchema = z
         value.organization,
         value.phone,
         value.website,
+        value.socialLinks,
         value.cityId,
+        value.cityDraft,
       ].some((field) => field !== undefined),
     {
       message: "Debes enviar al menos un campo para actualizar.",
@@ -112,16 +124,28 @@ export const adminUserUpdateSchema = z
     organization: optionalText(120),
     phone: optionalPhoneSchema,
     website: optionalWebsiteSchema,
+    socialLinks: socialLinksSchema,
     cityId: optionalCityIdSchema,
+    cityDraft: cityDraftSchema.nullable().optional(),
     confirmDemotion: z.literal(true).optional(),
     role: z.enum([Role.USER, Role.CREATOR]).optional(),
   })
   .strict()
   .refine(
     (data) =>
-      ["name", "role", "email", "image", "bio", "organization", "phone", "website", "cityId"].some(
-        (key) => key in data,
-      ),
+      [
+        "name",
+        "role",
+        "email",
+        "image",
+        "bio",
+        "organization",
+        "phone",
+        "website",
+        "socialLinks",
+        "cityId",
+        "cityDraft",
+      ].some((key) => key in data),
     "Indica al menos un cambio.",
   );
 

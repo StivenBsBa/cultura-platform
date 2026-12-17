@@ -3,10 +3,9 @@ import { z } from "zod";
 import {
   PLACE_ACCESSIBILITY_VALUES,
   PLACE_SERVICE_VALUES,
-  SOCIAL_NETWORKS,
   WEEK_DAYS,
 } from "@/lib/content/place-attributes";
-import { coordinatesSchema, paginationSchema } from "./common";
+import { cityDraftSchema, coordinatesSchema, paginationSchema, socialLinksSchema } from "./common";
 const categoryIdsSchema = z
   .array(z.string().cuid())
   .max(8, "Elige hasta ocho categorías.")
@@ -73,19 +72,6 @@ const scheduleSchema = z.preprocess(
     .optional(),
 );
 
-const socialLinksSchema = z.preprocess(
-  (v) => (v && typeof v === "object" && Object.keys(v).length === 0 ? null : v),
-  z
-    .strictObject(
-      Object.fromEntries(SOCIAL_NETWORKS.map(({ key }) => [key, optionalWebsite])) as Record<
-        (typeof SOCIAL_NETWORKS)[number]["key"],
-        typeof optionalWebsite
-      >,
-    )
-    .nullable()
-    .optional(),
-);
-
 const accessibilitySchema = z
   .array(z.enum(PLACE_ACCESSIBILITY_VALUES as [string, ...string[]]))
   .max(12)
@@ -101,7 +87,7 @@ const galleryMediaIdsSchema = z
   .max(12, "Puedes agregar hasta 12 fotografías a la galería.")
   .refine((ids) => new Set(ids).size === ids.length, "No repitas imágenes en la galería.");
 
-export const placeCreateSchema = z.strictObject({
+const placeBaseSchema = z.strictObject({
   name: text.pipe(z.string().min(3, "Escribe al menos tres caracteres.").max(180)),
   slug: z
     .string()
@@ -125,13 +111,27 @@ export const placeCreateSchema = z.strictObject({
   accessibility: accessibilitySchema.optional(),
   services: servicesSchema.optional(),
   galleryMediaIds: galleryMediaIdsSchema.optional(),
-  cityId: z.string().cuid(),
+  cityId: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().cuid().optional(),
+  ),
+  cityDraft: cityDraftSchema.nullable().optional(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   categoryIds: categoryIdsSchema.default([]),
   status: z.nativeEnum(ContentStatus).optional(),
 });
-export const placeUpdateSchema = placeCreateSchema
+
+export const placeCreateSchema = placeBaseSchema.superRefine((input, ctx) => {
+  if (!input.cityId && !input.cityDraft) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cityId"],
+      message: "Selecciona una ciudad desde el catálogo o el mapa.",
+    });
+  }
+});
+export const placeUpdateSchema = placeBaseSchema
   .partial()
   .extend({
     status: z.nativeEnum(ContentStatus).optional(),

@@ -31,6 +31,7 @@ model User {
   organization       String?         @db.VarChar(120)
   phone              String?         @db.VarChar(30)
   website            String?         @db.VarChar(255)
+  socialLinks        Json?
   cityId             String?
   lastLoginAt        DateTime?       @db.Timestamptz(3)
   createdAt          DateTime        @default(now())

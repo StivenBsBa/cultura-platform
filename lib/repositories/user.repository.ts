@@ -1,4 +1,4 @@
-import { Role } from "@/generated/prisma/client";
+import { Prisma, Role } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 const publicUser = {
@@ -10,6 +10,7 @@ const publicUser = {
   organization: true,
   phone: true,
   website: true,
+  socialLinks: true,
   cityId: true,
   city: { select: { id: true, name: true, region: { select: { name: true } } } },
   lastLoginAt: true,
@@ -27,6 +28,7 @@ export type ProfileUpdateData = {
   organization?: string | null;
   phone?: string | null;
   website?: string | null;
+  socialLinks?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
   cityId?: string | null;
 };
 export const userRepository = {
@@ -57,8 +59,18 @@ export const userRepository = {
       published: total(all.filter((row) => row.status === "PUBLISHED")),
     };
   },
-  create: (data: { name: string; email: string; passwordHash: string; role?: Role }) =>
-    prisma.user.create({ data, select: publicUser }),
+  create: (data: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    role?: Role;
+    bio?: string | null;
+    organization?: string | null;
+    phone?: string | null;
+    website?: string | null;
+    socialLinks?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
+    cityId?: string | null;
+  }) => prisma.user.create({ data, select: publicUser }),
   countManaged: (actorId: string) => prisma.user.count({ where: { id: { not: actorId } } }),
   updateProfile: (id: string, data: ProfileUpdateData) =>
     prisma.user.update({ where: { id }, data, select: publicUser }),
