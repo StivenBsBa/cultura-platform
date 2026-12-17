@@ -1,14 +1,34 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, MapPin, Pencil, Shapes, Trash2 } from "lucide-react";
-import Swal from "sweetalert2";
-import "sweetalert2/dist/sweetalert2.min.css";
-import { Box, Chip, Divider, MenuItem, Paper, Typography } from "@mui/material";
+import { Pencil, Trash2, Plus } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Chip,
+  MenuItem,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { DetailModal } from "@/components/ui/detail-modal";
 import { ActionGroup } from "@/components/ui/entity-card";
 import { Button } from "@/components/ui/button";
-import { Input, Select, Textarea } from "@/components/ui/form-field";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SmartSearchBar } from "@/components/ui/smart-search-bar";
+import { ActiveFiltersBar, type ActiveFilterChip } from "@/components/ui/active-filters-bar";
+import { searchMatchesAll } from "@/lib/utils/search";
+import { categorySchema } from "@/lib/validations/category.schema";
+import { slugify } from "@/lib/utils/slug";
+import type { SearchSuggestion } from "@/types/search";
+
 type Category = {
   id: string;
   name: string;
@@ -23,336 +43,439 @@ const scopes = [
   { value: "PLACE", label: "Lugar" },
   { value: "BOTH", label: "Ambos" },
 ] as const;
+
+const scopeLabel = (scope: Category["scope"]) => scopes.find((item) => item.value === scope)?.label;
+type Mode = "edit" | "view" | "delete";
+const endpoint = "/api/v1/admin/categories";
+
 export function CategoryManager({ initial }: { initial: Category[] }) {
   const [items, setItems] = useState(initial);
-  const [selected, setSelected] = useState<Category | null>(null);
   const [draft, setDraft] = useState<Category | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<Mode>("view");
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState("");
+  const [usage, setUsage] = useState<"" | "used" | "unused">("");
+  const [searchKey, setSearchKey] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
-  function view(item: Category) {
-    setSelected(item);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const localSuggestions = useMemo<SearchSuggestion[]>(
+    () =>
+      items.map((item) => ({
+        id: `cat-${item.id}`,
+        label: item.name,
+        subtitle: item.description ? item.description.slice(0, 64) : scopeLabel(item.scope),
+        kind: "category",
+        value: item.name,
+      })),
+    [items],
+  );
+
+  const handleSearchChange = useCallback((nextQuery: string) => {
+    setQuery(nextQuery);
+  }, []);
+
+  const filtered = items.filter((item) => {
+    const isUsed = Boolean(item._count.events || item._count.places);
+    const matchesUsage = !usage || (usage === "used" ? isUsed : !isUsed);
+    return (
+      (!scope || item.scope === scope) &&
+      matchesUsage &&
+      searchMatchesAll([item.name, item.description, item.slug], query)
+    );
+  });
+  function open(item: Category, action: Mode) {
     setDraft(item);
-    setEditing(false);
-    setOpen(true);
-  }
-  function create() {
-    setSelected(null);
-    setDraft({
-      id: "",
-      name: "",
-      description: "",
-      scope: "BOTH",
-      slug: "",
-      createdAt: new Date(),
-      _count: { events: 0, places: 0 },
-    });
-    setEditing(true);
-    setOpen(true);
+    setMode(action);
+    setError("");
+    setNotice("");
   }
   function close() {
-    setOpen(false);
-    setSelected(null);
-    setDraft(null);
-    setEditing(false);
+    if (!busy) setDraft(null);
   }
-  function cancel() {
-    setDraft(selected);
-    setEditing(false);
+  function clear() {
+    setQuery("");
+    setScope("");
+    setUsage("");
+    setSearchKey((k) => k + 1);
   }
-  async function save(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!draft || draft.name.trim().length < 2) {
-      await Swal.fire({
-        title: "Nombre inválido",
-        text: "El nombre debe tener al menos 2 caracteres.",
-        icon: "error",
-      });
+    if (!draft || busy) return;
+    const deleting = mode === "delete";
+    const parsed = categorySchema.safeParse({
+      name: draft.name,
+      description: draft.description,
+      scope: draft.scope,
+    });
+    if (!deleting && !parsed.success) {
+      setError(parsed.error.issues[0].message);
       return;
     }
     setBusy(true);
-    const response = await fetch(
-      selected ? `/api/v1/admin/categories/${selected.id}` : "/api/v1/admin/categories",
-      {
-        method: selected ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: draft.name,
-          description: draft.description,
-          scope: draft.scope,
-        }),
-      },
-    );
-    const result = await response.json().catch(() => null);
-    setBusy(false);
-    if (!response.ok) {
-      await Swal.fire({
-        title: "No se pudo guardar",
-        text: result?.error?.message ?? "Revisa los datos.",
-        icon: "error",
-      });
-      return;
+    setError("");
+    try {
+      const response = await fetch(
+        draft.id ? endpoint + "/" + draft.id : endpoint,
+        deleting
+          ? { method: "DELETE" }
+          : {
+              method: draft.id ? "PATCH" : "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(parsed.data),
+            },
+      );
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (response.status === 409)
+          setError(
+            deleting || result?.error?.message === "Category is in use"
+              ? "Hay contenido asociado. Mantén el tipo de uso o desvincula el contenido primero."
+              : "Ya existe una categoría con ese enlace. Elige otro nombre.",
+          );
+        else if (response.status === 403) setError("No tienes permiso para gestionar categorías.");
+        else if (response.status === 404)
+          setError("Esta categoría ya no existe. Recarga la página.");
+        else setError("No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.");
+        return;
+      }
+      if (deleting) {
+        setItems((current) => current.filter((item) => item.id !== draft.id));
+        setNotice("Categoría eliminada.");
+      } else {
+        const saved: Category = result.data;
+        setItems((current) =>
+          [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) =>
+            a.name.localeCompare(b.name, "es"),
+          ),
+        );
+        clear();
+        setNotice(draft.id ? "Categoría actualizada." : "Categoría creada.");
+      }
+      setDraft(null);
+    } catch {
+      setError("No se pudo conectar con el servidor. Vuelve a intentarlo.");
+    } finally {
+      setBusy(false);
     }
-    setItems((current) =>
-      selected
-        ? current.map((item) => (item.id === selected.id ? result.data : item))
-        : [...current, result.data],
-    );
-    setSelected(result.data);
-    setDraft(result.data);
-    setEditing(false);
-    await Swal.fire({
-      title: selected ? "Categoría actualizada" : "Categoría creada",
-      icon: "success",
-      timer: 1400,
-      showConfirmButton: false,
-    });
   }
-  async function remove(item: Category) {
-    const confirm = await Swal.fire({
-      title: `¿Eliminar “${item.name}”?`,
-      text: "Esta acción no se puede deshacer.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Sí, eliminar",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#b83b32",
-      reverseButtons: true,
-    });
-    if (!confirm.isConfirmed) return;
-    const response = await fetch(`/api/v1/admin/categories/${item.id}`, { method: "DELETE" });
-    const result = await response.json().catch(() => null);
-    if (!response.ok) {
-      await Swal.fire({
-        title: "No se puede eliminar",
-        text: result?.error?.message ?? "La categoría tiene referencias.",
-        icon: "error",
-      });
-      return;
-    }
-    setItems((current) => current.filter((entry) => entry.id !== item.id));
-    if (selected?.id === item.id) close();
-    await Swal.fire({
-      title: "Categoría eliminada",
-      icon: "success",
-      timer: 1400,
-      showConfirmButton: false,
-    });
-  }
-  const scopeLabel = (scope: Category["scope"]) =>
-    scopes.find((item) => item.value === scope)?.label;
   return (
-    <Box component="section">
-      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
-        <Button type="button" onClick={create}>
-          Nueva categoría
-        </Button>
-      </Box>
-      <Box
+    <>
+      <DashboardPageHeader
+        title="Categorías"
+        description="Organiza las temáticas de eventos y lugares."
+        action={
+          <Button
+            startIcon={<Plus size={18} />}
+            onClick={() =>
+              open(
+                {
+                  id: "",
+                  name: "",
+                  slug: "",
+                  description: "",
+                  scope: "BOTH",
+                  createdAt: "",
+                  _count: { events: 0, places: 0 },
+                },
+                "edit",
+              )
+            }
+          >
+            Nueva categoría
+          </Button>
+        }
+      />
+      <Paper
+        variant="outlined"
+        role="search"
+        aria-label="Filtrar categorías"
         sx={{
+          p: { xs: 1.5, sm: 2 },
+          mb: 2,
+          borderRadius: 2,
+          borderColor: "#d9e1dc",
+          bgcolor: "var(--cultura-surface)",
           display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, minmax(0, 1fr))",
-            xl: "repeat(3, minmax(0, 1fr))",
-          },
-          gap: 2,
-          mt: 2,
+          gap: 1.5,
         }}
       >
-        {items.map((item) => (
-          <Paper
-            component="article"
-            variant="outlined"
-            key={item.id}
-            tabIndex={0}
-            role="button"
-            sx={{
-              minHeight: 214,
-              p: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              textAlign: "left",
-              color: "text.primary",
-              bgcolor: "background.paper",
-              borderColor: "#d9e1dc",
-              borderRadius: 1.5,
-              cursor: "pointer",
-              overflow: "hidden",
-              transition: "border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
-              "&:hover, &:focus-visible": {
-                borderColor: "secondary.main",
-                boxShadow: 2,
-                transform: "translateY(-2px)",
-              },
-            }}
-            onClick={() => view(item)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") view(item);
-            }}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "minmax(0,1fr) 160px 180px" },
+            gap: 1.5,
+            alignItems: "center",
+          }}
+        >
+          <SmartSearchBar
+            key={searchKey}
+            scope="categories"
+            ariaLabel="Buscar categorías"
+            placeholder="Buscar categorías por nombre o descripción…"
+            initialValue={query}
+            debounceMs={0}
+            localSuggestions={localSuggestions}
+            onSearchChange={handleSearchChange}
+          />
+          <TextField
+            select
+            size="small"
+            label="Tipo de uso"
+            value={scope || "ALL"}
+            onChange={(e) => setScope(e.target.value === "ALL" ? "" : e.target.value)}
+            sx={{ "& .MuiInputBase-root": { bgcolor: "background.paper", minHeight: 44 } }}
           >
-            <Box
-              sx={{
-                width: "100%",
-                p: 2.25,
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.25,
-                flex: 1,
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 1,
-                }}
-              >
-                <Box
-                  sx={{
-                    display: "grid",
-                    placeItems: "center",
-                    width: 38,
-                    height: 38,
-                    borderRadius: 1.25,
-                    bgcolor: "#edf4ef",
-                    color: "secondary.main",
-                  }}
-                >
-                  {item.scope === "EVENT" ? (
-                    <CalendarDays size={19} />
-                  ) : item.scope === "PLACE" ? (
-                    <MapPin size={19} />
-                  ) : (
-                    <Shapes size={19} />
-                  )}
-                </Box>
-                <Chip
-                  label={scopeLabel(item.scope)}
-                  size="small"
-                  color="secondary"
-                  variant="outlined"
-                />
-              </Box>
-              <Typography component="h2" variant="h6" sx={{ m: 0 }}>
-                {item.name}
-              </Typography>
-              <Typography
-                component="p"
-                color="text.secondary"
-                sx={{
-                  m: 0,
-                  display: "-webkit-box",
-                  overflow: "hidden",
-                  WebkitBoxOrient: "vertical",
-                  WebkitLineClamp: 2,
-                }}
-              >
-                {item.description || "Explora contenidos culturales relacionados."}
-              </Typography>
-            </Box>
-            <Divider flexItem />
-            <Box
-              sx={{
-                width: "100%",
-                px: 2.25,
-                py: 1.5,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 1,
-              }}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                <Chip size="small" variant="outlined" label={`${item._count.events} eventos`} />
-                <Chip size="small" variant="outlined" label={`${item._count.places} lugares`} />
-              </Box>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={() => void remove(item)}
-                aria-label={`Eliminar ${item.name}`}
-                sx={{ color: "error.main" }}
-              >
-                <Trash2 size={17} />
-              </Button>
-            </Box>
-          </Paper>
-        ))}
-      </Box>
-      {items.length === 0 && (
-        <Typography component="p" sx={{ mt: 2, color: "text.secondary" }}>
-          No hay categorías.
-        </Typography>
+            <MenuItem value="ALL">Todos</MenuItem>
+            {scopes.map((s) => (
+              <MenuItem key={s.value} value={s.value}>
+                {s.label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Publicaciones"
+            value={usage || "ALL"}
+            onChange={(e) =>
+              setUsage(e.target.value === "ALL" ? "" : (e.target.value as "used" | "unused"))
+            }
+            sx={{ "& .MuiInputBase-root": { bgcolor: "background.paper", minHeight: 44 } }}
+          >
+            <MenuItem value="ALL">Todas</MenuItem>
+            <MenuItem value="used">Con publicaciones</MenuItem>
+            <MenuItem value="unused">Sin publicaciones</MenuItem>
+          </TextField>
+        </Box>
+        <ActiveFiltersBar
+          chips={
+            [
+              ...(scope
+                ? [
+                    {
+                      key: "scope",
+                      label: `Tipo: ${scopeLabel(scope as Category["scope"])}`,
+                      onRemove: () => setScope(""),
+                    },
+                  ]
+                : []),
+              ...(usage
+                ? [
+                    {
+                      key: "usage",
+                      label: usage === "used" ? "Con publicaciones" : "Sin publicaciones",
+                      onRemove: () => setUsage(""),
+                    },
+                  ]
+                : []),
+            ] satisfies ActiveFilterChip[]
+          }
+          onClearAll={clear}
+          clearLabel="Limpiar"
+        />
+      </Paper>
+      {notice && (
+        <Alert role="status" sx={{ mb: 2 }}>
+          {notice}
+        </Alert>
       )}
-      {open && draft && (
-        <DetailModal title={selected ? "Categoría" : "Nueva categoría"} onClose={close}>
-          {editing ? (
-            <Box
-              component="form"
-              onSubmit={(event) => void save(event)}
-              sx={{ display: "grid", gap: 2 }}
-            >
-              <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-                Nombre
-                <Input
-                  autoFocus
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  value={draft.name}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-              </Box>
-              <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-                Descripción
-                <Textarea
-                  rows={4}
-                  maxLength={500}
-                  value={draft.description}
-                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-                />
-              </Box>
-              <Box component="label" sx={{ display: "grid", gap: 0.75, fontWeight: 600 }}>
-                Tipo de uso
-                <Select
-                  value={draft.scope}
-                  onChange={(event) =>
-                    setDraft({ ...draft, scope: event.target.value as Category["scope"] })
-                  }
-                >
-                  {scopes.map((scope) => (
-                    <MenuItem key={scope.value} value={scope.value}>
-                      {scope.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </Box>
-              <ActionGroup>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={selected ? cancel : close}
-                  disabled={busy}
-                >
-                  Cancelar
-                </Button>
-                <Button type="submit" loading={busy}>
-                  Guardar
-                </Button>
-              </ActionGroup>
-            </Box>
-          ) : (
+      <Typography role="status" variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        {filtered.length} de {items.length} categorías
+      </Typography>
+      {!filtered.length ? (
+        <EmptyState>
+          {items.length
+            ? "No hay coincidencias. Prueba otro nombre o filtro."
+            : "Aún no hay categorías."}
+        </EmptyState>
+      ) : (
+        <TableContainer
+          component={Paper}
+          variant="outlined"
+          sx={{ borderRadius: 2, borderColor: "var(--cultura-border)", overflowX: "auto" }}
+        >
+          <Table aria-label="Tabla de categorías" sx={{ minWidth: 640 }}>
+            <TableHead>
+              <TableRow
+                sx={{
+                  bgcolor: "#f4f7f5",
+                  "& th": {
+                    fontWeight: 800,
+                    fontSize: "0.78rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                    color: "var(--cultura-forest)",
+                    borderBottom: "1px solid var(--cultura-border)",
+                    py: 1.5,
+                  },
+                }}
+              >
+                <TableCell>Categoría</TableCell>
+                <TableCell sx={{ width: 112 }}>Tipo</TableCell>
+                <TableCell align="right" sx={{ width: 100 }}>
+                  Eventos
+                </TableCell>
+                <TableCell align="right" sx={{ width: 100 }}>
+                  Lugares
+                </TableCell>
+                <TableCell align="right" sx={{ width: 210 }}>
+                  Acciones
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filtered.map((item) => {
+                const used = Boolean(item._count.events || item._count.places);
+                return (
+                  <TableRow
+                    key={item.id}
+                    hover
+                    sx={{
+                      "& td": {
+                        borderBottom: "1px solid #edf0ed",
+                        py: 1.5,
+                        verticalAlign: "middle",
+                      },
+                      "&:last-child td": { borderBottom: 0 },
+                    }}
+                  >
+                    <TableCell sx={{ minWidth: 220, overflowWrap: "anywhere" }}>
+                      <Typography component="div" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+                        <Box
+                          component="button"
+                          type="button"
+                          onClick={() => open(item, "view")}
+                          sx={{
+                            border: 0,
+                            p: 0,
+                            background: "none",
+                            color: "var(--cultura-forest)",
+                            font: "inherit",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            textAlign: "left",
+                            overflowWrap: "anywhere",
+                            "&:hover": { textDecoration: "underline" },
+                          }}
+                        >
+                          {item.name}
+                        </Box>
+                      </Typography>
+                      {item.description && (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{
+                            mt: 0.35,
+                            display: "-webkit-box",
+                            overflow: "hidden",
+                            WebkitBoxOrient: "vertical",
+                            WebkitLineClamp: 2,
+                          }}
+                        >
+                          {item.description}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size="small"
+                        color="secondary"
+                        variant="outlined"
+                        label={scopeLabel(item.scope)}
+                      />
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontVariantNumeric: "tabular-nums",
+                        fontWeight: item._count.events > 0 ? 700 : 500,
+                        color: item._count.events > 0 ? "var(--cultura-forest)" : "text.secondary",
+                      }}
+                    >
+                      {item._count.events}
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontVariantNumeric: "tabular-nums",
+                        fontWeight: item._count.places > 0 ? 700 : 500,
+                        color: item._count.places > 0 ? "var(--cultura-forest)" : "text.secondary",
+                      }}
+                    >
+                      {item._count.places}
+                    </TableCell>
+                    <TableCell align="right">
+                      <Box
+                        sx={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "flex-end",
+                          gap: 1,
+                        }}
+                      >
+                        <Button
+                          aria-label={"Editar " + item.name}
+                          startIcon={<Pencil size={15} />}
+                          variant="outline"
+                          onClick={() => open(item, "edit")}
+                        >
+                          Editar
+                        </Button>
+                        {used ? (
+                          <Chip
+                            size="small"
+                            label="En uso"
+                            sx={{
+                              bgcolor: "#edf3ef",
+                              color: "var(--cultura-forest)",
+                              fontWeight: 700,
+                            }}
+                          />
+                        ) : (
+                          <Button
+                            aria-label={"Eliminar " + item.name}
+                            variant="ghost"
+                            sx={{ color: "error.main" }}
+                            startIcon={<Trash2 size={15} />}
+                            onClick={() => open(item, "delete")}
+                          >
+                            Eliminar
+                          </Button>
+                        )}
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+      {draft && (
+        <DetailModal
+          size="sm"
+          title={
+            mode === "view"
+              ? "Categoría"
+              : mode === "delete"
+                ? "Eliminar categoría"
+                : draft.id
+                  ? "Editar categoría"
+                  : "Nueva categoría"
+          }
+          onClose={close}
+          contentSx={{ overflowWrap: "anywhere" }}
+        >
+          {mode === "view" ? (
             <>
               <Box
                 component="dl"
                 sx={{
                   display: "grid",
-                  gridTemplateColumns: "110px 1fr",
+                  gridTemplateColumns: "auto minmax(0,1fr)",
                   gap: 1.25,
                   "& dd": { m: 0 },
                 }}
@@ -377,24 +500,88 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
                   }).format(new Date(draft.createdAt))}
                 </dd>
               </Box>
+
               <ActionGroup>
-                <Button component={Link} href={`/categorias/${draft.slug}`} variant="outline">
+                <Button component={Link} href={"/categorias/" + draft.slug} variant="outline">
                   Ver relacionados
                 </Button>
-                <Button type="button" onClick={() => setEditing(true)}>
-                  <Pencil size={16} /> Editar
-                </Button>
-                <Button variant="destructive" type="button" onClick={() => void remove(draft)}>
-                  <Trash2 size={16} /> Eliminar
-                </Button>
-                <Button variant="ghost" type="button" onClick={close}>
-                  Cerrar
-                </Button>
+                <Button onClick={() => setMode("edit")}>Editar</Button>
               </ActionGroup>
             </>
+          ) : (
+            <Box
+              component="form"
+              onSubmit={submit}
+              aria-busy={busy}
+              sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 2, pt: 1 }}
+            >
+              {mode === "delete" ? (
+                <Typography>¿Eliminar «{draft.name}»? Esta acción no se puede deshacer.</Typography>
+              ) : (
+                <>
+                  <TextField
+                    autoFocus
+                    required
+                    disabled={busy}
+                    label="Nombre"
+                    value={draft.name}
+                    slotProps={{ htmlInput: { maxLength: 80 } }}
+                    helperText={"Enlace: /categorias/" + slugify(draft.name)}
+                    onChange={(e) => {
+                      setDraft({ ...draft, name: e.target.value });
+                      setError("");
+                    }}
+                  />
+                  <TextField
+                    multiline
+                    rows={3}
+                    label="Descripción"
+                    disabled={busy}
+                    value={draft.description}
+                    slotProps={{ htmlInput: { maxLength: 500 } }}
+                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                  />
+                  <TextField
+                    select
+                    label="Tipo de uso"
+                    disabled={busy}
+                    value={draft.scope}
+                    onChange={(e) =>
+                      setDraft({ ...draft, scope: e.target.value as Category["scope"] })
+                    }
+                  >
+                    {scopes.map((s) => (
+                      <MenuItem
+                        key={s.value}
+                        value={s.value}
+                        disabled={
+                          (s.value === "EVENT" && draft._count.places > 0) ||
+                          (s.value === "PLACE" && draft._count.events > 0)
+                        }
+                      >
+                        {s.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </>
+              )}
+              {error && <Alert severity="error">{error}</Alert>}
+              <ActionGroup>
+                <Button type="button" variant="outline" disabled={busy} onClick={close}>
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  variant={mode === "delete" ? "destructive" : "primary"}
+                  loading={busy}
+                >
+                  {mode === "delete" ? "Sí, eliminar" : "Guardar"}
+                </Button>
+              </ActionGroup>
+            </Box>
           )}
         </DetailModal>
       )}
-    </Box>
+    </>
   );
 }

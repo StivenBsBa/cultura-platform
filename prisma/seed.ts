@@ -1,11 +1,65 @@
+import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, ContentStatus, Role } from "../generated/prisma/client";
+import {
+  PrismaClient,
+  ContentStatus,
+  Role,
+  CategoryScope,
+  Prisma,
+} from "../generated/prisma/client";
 import { hashPassword } from "../lib/auth/password";
-import { Prisma } from "../generated/prisma/client";
+import { requirePostgresUrlForRole } from "../lib/db/connection-url";
+import { DEMO_EVENTS, DEMO_PLACES, LEGACY_CATEGORY_SLUGS, SEED_CATEGORIES } from "./seed-data";
+
+const connectionString = requirePostgresUrlForRole(
+  process.env.MIGRATION_DATABASE_URL,
+  "MIGRATION_DATABASE_URL",
+  "cultura_migrator",
+);
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+  adapter: new PrismaPg({ connectionString }),
 });
+
+async function normalizeLegacyCategorySlugs() {
+  for (const [legacySlug, canonicalSlug] of Object.entries(LEGACY_CATEGORY_SLUGS)) {
+    const legacy = await prisma.category.findUnique({ where: { slug: legacySlug } });
+    if (!legacy) continue;
+
+    const canonical = await prisma.category.findUnique({ where: { slug: canonicalSlug } });
+    if (!canonical) {
+      await prisma.category.update({
+        where: { id: legacy.id },
+        data: { slug: canonicalSlug },
+      });
+      continue;
+    }
+
+    const [legacyEvents, legacyPlaces] = await Promise.all([
+      prisma.eventCategory.findMany({ where: { categoryId: legacy.id } }),
+      prisma.placeCategory.findMany({ where: { categoryId: legacy.id } }),
+    ]);
+
+    if (legacyEvents.length) {
+      await prisma.eventCategory.createMany({
+        data: legacyEvents.map((row) => ({ eventId: row.eventId, categoryId: canonical.id })),
+        skipDuplicates: true,
+      });
+    }
+    if (legacyPlaces.length) {
+      await prisma.placeCategory.createMany({
+        data: legacyPlaces.map((row) => ({ placeId: row.placeId, categoryId: canonical.id })),
+        skipDuplicates: true,
+      });
+    }
+    await prisma.category.delete({ where: { id: legacy.id } });
+  }
+}
+
 async function main() {
+  const password = process.env.SEED_USER_PASSWORD;
+  if (!password) throw new Error("SEED_USER_PASSWORD required");
+  const passwordHash = await hashPassword(password);
+
   const country = await prisma.country.upsert({
     where: { code: "CO" },
     update: {},
@@ -21,25 +75,29 @@ async function main() {
     update: {},
     create: { name: "Medellín", slug: "medellin", regionId: region.id },
   });
+
+  await normalizeLegacyCategorySlugs();
+
   const categories = await Promise.all(
-    [
-      "Museos",
-      "Arte",
-      "Música",
-      "Teatro",
-      "Historia",
-      "Naturaleza",
-      "Gastronomía",
-      "Festivales",
-    ].map((name) =>
+    SEED_CATEGORIES.map((category) =>
       prisma.category.upsert({
-        where: { slug: name.toLowerCase() },
-        update: {},
-        create: { name, slug: name.toLowerCase() },
+        where: { slug: category.slug },
+        update: {
+          name: category.name,
+          description: category.description,
+          scope: CategoryScope[category.scope],
+        },
+        create: {
+          name: category.name,
+          slug: category.slug,
+          description: category.description,
+          scope: CategoryScope[category.scope],
+        },
       }),
     ),
   );
-  const passwordHash = await hashPassword("LocalDevOnly123!");
+  const categoryBySlug = new Map(categories.map((category) => [category.slug, category]));
+
   const admin = await prisma.user.upsert({
     where: { email: "admin@example.com" },
     update: {},
@@ -60,86 +118,111 @@ async function main() {
     update: {},
     create: { name: "Usuario local", email: "user@example.com", passwordHash, role: Role.USER },
   });
-  const demos = [
-    {
-      name: "Museo de Antioquia",
-      slug: "museo-de-antioquia",
-      address: "Cra. 52 #52-43, Medellín",
-      lat: 6.2518,
-      lng: -75.5684,
-    },
-    {
-      name: "Jardín Botánico de Medellín",
-      slug: "jardin-botanico-medellin",
-      address: "Cl. 73 #51D-14, Medellín",
-      lat: 6.2707,
-      lng: -75.5654,
-    },
-    {
-      name: "Plaza Botero",
-      slug: "plaza-botero",
-      address: "Cra. 52 con Cl. 52, Medellín",
-      lat: 6.2512,
-      lng: -75.5687,
-    },
-    {
-      name: "Parque Arví",
-      slug: "parque-arvi",
-      address: "Santa Elena, Medellín",
-      lat: 6.2876,
-      lng: -75.5037,
-    },
-  ];
-  for (const demo of demos) {
+
+  const placeBySlug = new Map<string, string>();
+
+  for (const demo of DEMO_PLACES) {
     const place = await prisma.place.upsert({
       where: { slug: demo.slug },
-      update: {},
+      update: {
+        name: demo.name,
+        summary: demo.summary,
+        address: demo.address,
+      },
       create: {
         name: demo.name,
         slug: demo.slug,
-        summary: `${demo.name} es un lugar de demostración para desarrollo local.`,
+        summary: demo.summary,
         address: demo.address,
         status: ContentStatus.PUBLISHED,
         cityId: city.id,
         authorId: admin.id,
       },
     });
+    placeBySlug.set(demo.slug, place.id);
+
     await prisma.$executeRaw(
       Prisma.sql`UPDATE "Place" SET location = ST_SetSRID(ST_MakePoint(${demo.lng}, ${demo.lat}), 4326)::geography WHERE id = ${place.id}`,
     );
+
+    const categoryIds = demo.categorySlugs.map((slug) => {
+      const match = categoryBySlug.get(slug);
+      if (!match) throw new Error(`Unknown place category slug: ${slug}`);
+      return match.id;
+    });
+
+    await prisma.placeCategory.createMany({
+      data: categoryIds.map((categoryId) => ({ placeId: place.id, categoryId })),
+      skipDuplicates: true,
+    });
   }
-  const place = await prisma.place.findUniqueOrThrow({ where: { slug: "museo-de-antioquia" } });
-  await prisma.event.upsert({
-    where: { slug: "demo-taller-de-historia-local" },
-    update: {},
-    create: {
-      name: "[DEMO] Taller de historia local",
-      slug: "demo-taller-de-historia-local",
-      summary: "Evento ficticio creado exclusivamente para validar la plataforma local.",
-      price: new Prisma.Decimal(25000),
-      status: ContentStatus.PUBLISHED,
-      placeId: place.id,
-      authorId: admin.id,
-      categories: { create: { categoryId: categories[4].id } },
-      occurrences: {
-        create: [
-          {
-            startsAt: new Date("2026-10-10T15:00:00-05:00"),
-            endsAt: new Date("2026-10-10T17:00:00-05:00"),
-            timezone: "America/Bogota",
-            status: ContentStatus.PUBLISHED,
-          },
-          {
-            startsAt: new Date("2026-10-17T15:00:00-05:00"),
-            endsAt: new Date("2026-10-17T17:00:00-05:00"),
-            timezone: "America/Bogota",
-            status: ContentStatus.PUBLISHED,
-          },
-        ],
+
+  for (const demo of DEMO_EVENTS) {
+    const placeId = placeBySlug.get(demo.placeSlug);
+    if (!placeId) throw new Error(`Unknown demo place slug: ${demo.placeSlug}`);
+
+    const event = await prisma.event.upsert({
+      where: { slug: demo.slug },
+      update: {
+        name: demo.name,
+        summary: demo.summary,
+        price: new Prisma.Decimal(demo.price),
+        capacity: demo.capacity ?? null,
+        placeId,
       },
-    },
-  });
+      create: {
+        name: demo.name,
+        slug: demo.slug,
+        summary: demo.summary,
+        price: new Prisma.Decimal(demo.price),
+        capacity: demo.capacity ?? null,
+        status: ContentStatus.PUBLISHED,
+        placeId,
+        authorId: admin.id,
+      },
+    });
+
+    const categoryIds = demo.categorySlugs.map((slug) => {
+      const match = categoryBySlug.get(slug);
+      if (!match) throw new Error(`Unknown event category slug: ${slug}`);
+      return match.id;
+    });
+
+    await prisma.eventCategory.createMany({
+      data: categoryIds.map((categoryId) => ({ eventId: event.id, categoryId })),
+      skipDuplicates: true,
+    });
+
+    const existingOccurrences = await prisma.eventOccurrence.findMany({
+      where: { eventId: event.id },
+      select: { startsAt: true, endsAt: true },
+    });
+    const existingKeys = new Set(
+      existingOccurrences.map((occ) => `${occ.startsAt.getTime()}-${occ.endsAt.getTime()}`),
+    );
+
+    const missingOccurrences = demo.occurrences
+      .map((occ) => ({
+        startsAt: new Date(occ.startsAt),
+        endsAt: new Date(occ.endsAt),
+        timezone: occ.timezone ?? "America/Bogota",
+      }))
+      .filter((occ) => !existingKeys.has(`${occ.startsAt.getTime()}-${occ.endsAt.getTime()}`));
+
+    if (missingOccurrences.length) {
+      await prisma.eventOccurrence.createMany({
+        data: missingOccurrences.map((occ) => ({
+          eventId: event.id,
+          startsAt: occ.startsAt,
+          endsAt: occ.endsAt,
+          timezone: occ.timezone,
+          status: ContentStatus.PUBLISHED,
+        })),
+      });
+    }
+  }
 }
+
 main()
   .then(() => prisma.$disconnect())
   .catch(async (error) => {

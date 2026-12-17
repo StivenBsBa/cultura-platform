@@ -4,6 +4,14 @@ coverage/
 playwright-report/
 test-results/
 .env
+.env.*
+!.env.example
+.aws/
+.venv-security/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
 generated/
 public/maplibre/
 *.log
+.local/

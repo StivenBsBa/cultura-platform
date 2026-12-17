@@ -25,7 +25,7 @@ describe("createUpload", () => {
 
     expect(result.objectKey).toMatch(new RegExp(`^events/${ownerId}/unattached/.+\\.webp$`));
     expect(result.uploadUrl).toBe("http://rustfs.test/upload");
-    expect(createPresignedPut).toHaveBeenCalledWith(result.objectKey, "image/webp");
+    expect(createPresignedPut).toHaveBeenCalledWith(result.objectKey, "image/webp", 1024);
   });
 
   it("rechaza formatos y tamaños no permitidos", async () => {
@@ -49,14 +49,29 @@ describe("createUpload", () => {
     ).rejects.toThrow("INVALID_SIZE");
   });
 
-  it("valida firma binaria y extrae dimensiones PNG", () => {
+  it("rechaza cabeceras truncadas aunque declaren dimensiones", async () => {
     const bytes = new Uint8Array(24);
     bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     new DataView(bytes.buffer).setUint32(16, 640);
     new DataView(bytes.buffer).setUint32(20, 480);
-    expect(readImageMetadata("image/png", bytes)).toEqual({ width: 640, height: 480 });
-    expect(() => readImageMetadata("image/png", new Uint8Array([1, 2, 3]))).toThrow(
-      "INVALID_IMAGE_SIGNATURE",
-    );
+    await expect(readImageMetadata("image/png", bytes)).rejects.toThrow();
   });
+  it.each(["jpeg", "png", "webp"] as const)(
+    "comprueba contenido y dimensiones %s",
+    async (format) => {
+      const sharp = (await import("sharp")).default;
+      const bytes = await sharp({
+        create: { width: 48, height: 32, channels: 3, background: "green" },
+      })
+        .toFormat(format)
+        .toBuffer();
+      await expect(readImageMetadata("image/" + format, bytes)).resolves.toEqual({
+        width: 48,
+        height: 32,
+      });
+      await expect(
+        readImageMetadata(format === "png" ? "image/jpeg" : "image/png", bytes),
+      ).rejects.toThrow();
+    },
+  );
 });

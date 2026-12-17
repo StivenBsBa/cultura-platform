@@ -1,4 +1,22 @@
-@import "../components/editor/editor.css";
+:root {
+  --cultura-forest: #153c32;
+  --cultura-forest-hover: #245548;
+  --cultura-cream: #f8f4ea;
+  --cultura-terracotta: #ac421d;
+  --cultura-terracotta-light: #ffad74;
+  --cultura-terracotta-soft: #ffbc8a;
+  --cultura-mint: #e9f1eb;
+  --cultura-surface: #fffdf8;
+  --cultura-border: #dde4df;
+  --cultura-muted: #5c6c65;
+  --cultura-header-height: 76px;
+}
+
+@media (max-width: 999px) {
+  :root {
+    --cultura-header-height: 65px;
+  }
+}
 
 .skip-link {
   position: fixed;
@@ -18,11 +36,49 @@ html {
 }
 @media (max-width: 999px) {
   html {
-    scroll-padding-top: 7rem;
+    scroll-padding-top: 4.5rem;
   }
 }
 :where(a, button, [role="button"]):focus-visible {
-  outline: 3px solid #185fba;
+  outline: 3px solid var(--cultura-terracotta);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px #fff;
+}
+.auth-page-layout__option {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5rem;
+  border-radius: 0.75rem;
+  color: var(--cultura-forest);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.auth-page-layout__option[aria-current="page"] {
+  color: var(--cultura-cream);
+  background-color: var(--cultura-forest);
+}
+.auth-page-layout__option:not([aria-current="page"]):hover {
+  background-color: #e5e1d7;
+}
+.auth-page-layout__option[aria-current="page"]:hover {
+  color: var(--cultura-cream);
+  background-color: #245548;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

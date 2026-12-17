@@ -1,10 +1,6 @@
+import { assertContentVersion, publicationChange } from "./content-publication";
 import { ContentStatus, Prisma } from "@/generated/prisma/client";
-import {
-  canCreateContent,
-  canEditEvent,
-  canTransitionContent,
-  type Actor,
-} from "@/lib/permissions";
+import { canCreateContent, type Actor } from "@/lib/permissions";
 import { eventRepository } from "@/lib/repositories/event.repository";
 import { richTextForStorage } from "@/lib/content/rich-text-media";
 import {
@@ -14,7 +10,7 @@ import {
 } from "@/lib/services/content-media-access";
 import { slugify } from "@/lib/utils/slug";
 import type { z } from "zod";
-import { searchVariants } from "@/lib/utils/search";
+import { eventWindow } from "@/lib/utils/event-time";
 import type {
   eventCreateSchema,
   eventQuerySchema,
@@ -24,106 +20,50 @@ import type {
 type EventCreate = z.infer<typeof eventCreateSchema>;
 type EventUpdate = z.infer<typeof eventUpdateSchema>;
 type EventQuery = z.infer<typeof eventQuerySchema>;
-function eventWhere(query: EventQuery): Prisma.EventWhereInput {
-  const now = new Date();
-  const range = publicOccurrenceRange(query, now);
-  return {
-    // Este service respalda únicamente listados públicos. Los estados internos
-    // se consultan mediante repositorios en vistas protegidas.
-    status: ContentStatus.PUBLISHED,
-    ...(query.search
-      ? {
-          OR: searchVariants(query.search).map((term) => ({
-            name: { contains: term, mode: "insensitive" as const },
-          })),
-        }
-      : {}),
-    ...(query.category ? { categories: { some: { category: { slug: query.category } } } } : {}),
-    ...(query.city ? { place: { city: { slug: query.city } } } : {}),
-    ...(query.minPrice !== undefined || query.maxPrice !== undefined
-      ? { price: { gte: query.minPrice, lte: query.maxPrice } }
-      : {}),
-    ...(query.free ? { price: 0 } : {}),
-    occurrences: { some: { startsAt: range } },
-  };
-}
-function publicOccurrenceRange(query: EventQuery, now: Date): Prisma.DateTimeFilter {
-  const period = query.period as string | undefined;
-  if (query.date) {
-    const day = new Date(`${query.date}T00:00:00`);
-    if (!Number.isNaN(day.getTime())) {
-      const end = new Date(day);
-      end.setHours(23, 59, 59, 999);
-      return { gte: day, lte: end };
-    }
-  }
-  if (period === "past") {
-    return { lt: now };
-  }
-  if (period === "all") {
-    return {};
-  }
-  const startsAt: Prisma.DateTimeFilter = {
-    ...(query.startsFrom
-      ? { gte: query.startsFrom }
-      : query.sort === "upcoming" && period !== "past" && period !== "all"
-        ? { gte: now }
-        : {}),
-    ...(query.startsTo ? { lte: query.startsTo } : {}),
-  };
-  if (!period || period === "upcoming" || period === "all" || period === "past") return startsAt;
-  const end = new Date(now);
-  if (period === "today") end.setHours(23, 59, 59, 999);
-  if (period === "next_7_days") end.setDate(end.getDate() + 7);
-  if (period === "weekend") {
-    const days = (6 - end.getDay() + 7) % 7;
-    end.setDate(end.getDate() + days + 1);
-    end.setHours(23, 59, 59, 999);
-  }
-  return { ...startsAt, lte: end };
+// La publicación del evento no concede acceso a un lugar retirado del catálogo.
+function publicEvent(
+  event: NonNullable<Awaited<ReturnType<typeof eventRepository.findPublishedById>>>,
+) {
+  return event.place.status === ContentStatus.PUBLISHED
+    ? event
+    : { ...event, place: undefined, placeId: undefined };
 }
 export const eventService = {
   async list(query: EventQuery) {
-    const where = eventWhere(query);
-    const period = query.period as string | undefined;
-    if (query.sort === "upcoming" && period !== "all" && period !== "past") {
-      const now = new Date();
-      const range = publicOccurrenceRange(query, now);
-      return eventRepository.findPublicUpcoming({
-        ...query,
-        from: range.gte instanceof Date && range.gte > now ? range.gte : now,
-        to: range.lte instanceof Date ? range.lte : undefined,
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      });
-    }
-    const orderBy =
-      query.sort === "newest"
-        ? { createdAt: "desc" as const }
-        : query.sort === "price_asc"
-          ? { price: "asc" as const }
-          : query.sort === "price_desc"
-            ? { price: "desc" as const }
-            : { createdAt: "desc" as const };
-    const [data, total] = await Promise.all([
-      eventRepository.findMany(where, (query.page - 1) * query.pageSize, query.pageSize, orderBy),
-      eventRepository.count(where),
-    ]);
-    return { data, total };
+    const now = new Date();
+    const result = await eventRepository.page(query, eventWindow(query, now), {
+      status: ContentStatus.PUBLISHED,
+    });
+    return {
+      ...result,
+      data: result.data.map((item) => ({ ...publicEvent(item), sessionId: item.sessionId })),
+    };
+  },
+  managed(actor: Actor, query: EventQuery, status?: ContentStatus) {
+    if (!canCreateContent(actor)) throw new Error("FORBIDDEN");
+    return eventRepository.page(query, eventWindow(query, new Date()), {
+      status,
+      authorId: actor.role === "ADMIN" ? undefined : actor.id,
+    });
   },
   findById: (id: string) => eventRepository.findById(id),
   findBySlug: (slug: string) => eventRepository.findBySlug(slug),
-  findPublicById: (id: string) => eventRepository.findPublishedById(id),
-  findPublicBySlug: (slug: string) => eventRepository.findPublishedBySlug(slug),
+  async findPublicById(id: string) {
+    const event = await eventRepository.findPublishedById(id);
+    return event ? publicEvent(event) : null;
+  },
+  async findPublicBySlug(slug: string) {
+    const event = await eventRepository.findPublishedBySlug(slug);
+    return event ? publicEvent(event) : null;
+  },
   async create(actor: Actor, input: EventCreate) {
     if (!canCreateContent(actor)) throw new Error("FORBIDDEN");
-    const initialStatus =
-      actor.role === "MODERATOR"
-        ? ContentStatus.PENDING_REVIEW
-        : (input.status ?? ContentStatus.DRAFT);
-    if (!canTransitionContent(actor, actor.id, actor.role, ContentStatus.DRAFT, initialStatus))
-      throw new Error("FORBIDDEN");
-    const slug = input.slug || `${slugify(input.name)}-${Date.now().toString(36)}`;
+    const initialStatus = input.status ?? ContentStatus.DRAFT;
+    if (initialStatus === "ARCHIVED") throw new Error("FORBIDDEN");
+    if (input.occurrences.some((o) => o.id)) throw new Error("INVALID_OCCURRENCE");
+    const slug =
+      input.slug ||
+      `${slugify(input.name).slice(0, 165).replace(/-+$/, "") || "evento"}-${Date.now().toString(36)}`;
     await assertCoverAccess(actor, input.coverMediaId);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "EVENT");
@@ -138,8 +78,11 @@ export const eventService = {
       coverMedia: input.coverMediaId ? { connect: { id: input.coverMediaId } } : undefined,
       price: new Prisma.Decimal(input.price),
       capacity: input.capacity,
+      ...(input.modality !== undefined ? { modality: input.modality } : {}),
+      ...(input.registrationUrl !== undefined ? { registrationUrl: input.registrationUrl } : {}),
+      ...(input.audience !== undefined ? { audience: input.audience } : {}),
       author: { connect: { id: actor.id } },
-      place: { connect: { id: input.placeId } },
+      place: { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } },
       categories: {
         create: input.categoryIds.map((categoryId) => ({
           category: { connect: { id: categoryId } },
@@ -154,19 +97,14 @@ export const eventService = {
       status: initialStatus,
     });
   },
-  async update(actor: Actor, id: string, input: EventUpdate) {
+  async update(actor: Actor, id: string, input: EventUpdate, version?: string | null) {
     const event = await eventRepository.findById(id);
     if (!event) throw new Error("NOT_FOUND");
-    if (!canEditEvent(actor, event.authorId, event.author.role)) throw new Error("FORBIDDEN");
+    const { fields, transition } = publicationChange(actor, event, input.status, version);
     await assertCoverAccess(actor, input.coverMediaId);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "EVENT");
-    const requestedStatus = (input as { status?: ContentStatus }).status;
-    if (
-      requestedStatus &&
-      !canTransitionContent(actor, event.authorId, event.author.role, event.status, requestedStatus)
-    )
-      throw new Error("FORBIDDEN");
+
     const data: Prisma.EventUpdateInput = {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.slug !== undefined ? { slug: input.slug } : {}),
@@ -181,8 +119,13 @@ export const eventService = {
         : {}),
       ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
       ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
-      ...(input.placeId !== undefined ? { place: { connect: { id: input.placeId } } } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(input.modality !== undefined ? { modality: input.modality } : {}),
+      ...(input.registrationUrl !== undefined ? { registrationUrl: input.registrationUrl } : {}),
+      ...(input.audience !== undefined ? { audience: input.audience } : {}),
+      ...(input.placeId !== undefined && input.placeId !== event.placeId
+        ? { place: { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } } }
+        : {}),
+      ...fields,
       ...(input.coverMediaId !== undefined
         ? {
             coverMedia: input.coverMediaId
@@ -201,29 +144,18 @@ export const eventService = {
           }
         : {}),
       ...(input.occurrences !== undefined
-        ? occurrenceUpdates(event.occurrences, input.occurrences, requestedStatus ?? event.status)
-        : requestedStatus !== undefined
-          ? { occurrences: { updateMany: { where: {}, data: { status: requestedStatus } } } }
+        ? occurrenceUpdates(event.occurrences, input.occurrences, input.status ?? event.status)
+        : input.status !== undefined
+          ? { occurrences: { updateMany: { where: {}, data: { status: input.status } } } }
           : {}),
     };
-    const updated = await eventRepository.update(id, data);
-    if (requestedStatus && requestedStatus !== event.status) {
-      const { auditRepository } = await import("@/lib/repositories/audit.repository");
-      await auditRepository.create({
-        actorId: actor.id,
-        action: "CONTENT_STATUS_CHANGED",
-        entity: "EVENT",
-        entityId: id,
-        metadata: { previousStatus: event.status, nextStatus: requestedStatus },
-      });
-    }
-    return updated;
+    return eventRepository.update(id, data, event.updatedAt, transition);
   },
-  async delete(actor: Actor, id: string) {
+  async delete(actor: Actor, id: string, version?: string | null) {
     const event = await eventRepository.findById(id);
     if (!event) throw new Error("NOT_FOUND");
-    if (!canEditEvent(actor, event.authorId, event.author.role)) throw new Error("FORBIDDEN");
-    await eventRepository.delete(id);
+    assertContentVersion(actor, event, version);
+    await eventRepository.delete(id, event.updatedAt);
   },
 };
 

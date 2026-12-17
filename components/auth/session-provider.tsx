@@ -15,13 +15,17 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
 // Al perder la sesión, actualiza también el encabezado y los guards del servidor.
 function SessionSync() {
-  const { status } = useSession();
+  const { status, data } = useSession();
   const router = useRouter();
+  const role = data?.user?.role;
+  const lastRole = useRef(role);
   const wasAuthenticated = useRef(false);
   useEffect(() => {
     if (status === "loading") return;
-    if (wasAuthenticated.current && status === "unauthenticated") router.refresh();
+    if (wasAuthenticated.current && (status === "unauthenticated" || role !== lastRole.current))
+      router.refresh();
+    lastRole.current = role;
     wasAuthenticated.current = status === "authenticated";
-  }, [router, status]);
+  }, [router, status, role]);
   return null;
 }

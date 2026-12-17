@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Box, Chip, Divider, Paper, Typography } from "@mui/material";
-import { ArrowRight, CalendarDays, MapPin, Shapes } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+
 type Category = {
   id: string;
   name: string;
@@ -9,8 +10,15 @@ type Category = {
   scope: "EVENT" | "PLACE" | "BOTH";
   _count: { events: number; places: number };
 };
-const scopeLabel = { EVENT: "Evento", PLACE: "Lugar", BOTH: "Ambos" };
-export function CategoryCards({ categories }: { categories: Category[] }) {
+const scopeLabel = { EVENT: "Evento", PLACE: "Lugar", BOTH: "Eventos y lugares" };
+
+export function CategoryCards({
+  categories,
+  heading = "h2",
+}: {
+  categories: Category[];
+  heading?: "h2" | "h3";
+}) {
   const related = (category: Category) => category._count.events + category._count.places;
   return (
     <>
@@ -18,9 +26,9 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
+            xs: "minmax(0,1fr)",
             sm: "repeat(2, minmax(0, 1fr))",
-            xl: "repeat(3, minmax(0, 1fr))",
+            lg: "repeat(3, minmax(0, 1fr))",
           },
           gap: 2.5,
         }}
@@ -28,13 +36,17 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
         {categories.map((category) => (
           <Link
             href={`/categorias/${category.slug}`}
+            aria-label={`${category.name}, ${related(category)} ${related(category) === 1 ? "publicación" : "publicaciones"}`}
             key={category.id}
             style={{ textDecoration: "none", color: "inherit", minWidth: 0 }}
           >
             <Paper
               component="article"
+              variant="outlined"
               sx={{
-                minHeight: 214,
+                minHeight: 160,
+                height: "100%",
+                overflowWrap: "anywhere",
                 width: "100%",
                 p: 0,
                 display: "flex",
@@ -44,7 +56,7 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
                 color: "text.primary",
                 bgcolor: "background.paper",
                 borderColor: "#d9e1dc",
-                borderRadius: 1.5,
+                borderRadius: 2,
                 cursor: "pointer",
                 textDecoration: "none",
                 overflow: "hidden",
@@ -53,6 +65,10 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
                   borderColor: "secondary.main",
                   boxShadow: 2,
                   transform: "translateY(-2px)",
+                },
+                "@media (prefers-reduced-motion: reduce)": {
+                  transition: "none",
+                  "&:hover": { transform: "none" },
                 },
               }}
             >
@@ -66,58 +82,30 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
                   flex: 1,
                 }}
               >
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 1,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      display: "grid",
-                      placeItems: "center",
-                      width: 38,
-                      height: 38,
-                      borderRadius: 1.25,
-                      bgcolor: "#edf4ef",
-                      color: "secondary.main",
-                    }}
-                  >
-                    {category.scope === "EVENT" ? (
-                      <CalendarDays size={19} />
-                    ) : category.scope === "PLACE" ? (
-                      <MapPin size={19} />
-                    ) : (
-                      <Shapes size={19} />
-                    )}
-                  </Box>
-                  <Chip
-                    label={scopeLabel[category.scope]}
-                    size="small"
-                    color="secondary"
-                    variant="outlined"
-                  />
-                </Box>
-                <Typography component="h2" variant="h6" sx={{ m: 0 }}>
+                <Chip
+                  label={scopeLabel[category.scope]}
+                  size="small"
+                  color="secondary"
+                  variant="outlined"
+                  sx={{ alignSelf: "flex-start" }}
+                />
+                <Typography component={heading} variant="h6" sx={{ m: 0, fontWeight: 700 }}>
                   {category.name}
                 </Typography>
-                <Typography
-                  component="p"
-                  color="text.secondary"
-                  sx={{
-                    m: 0,
-                    display: "-webkit-box",
-                    overflow: "hidden",
-                    WebkitBoxOrient: "vertical",
-                    WebkitLineClamp: 2,
-                  }}
-                >
-                  {category.description
-                    ? `${category.description.slice(0, 110)}${category.description.length > 110 ? "…" : ""}`
-                    : "Explora contenidos culturales relacionados."}
-                </Typography>
+                {category.description && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      display: "-webkit-box",
+                      overflow: "hidden",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                    }}
+                  >
+                    {category.description}
+                  </Typography>
+                )}
               </Box>
               <Divider flexItem />
               <Box
@@ -131,8 +119,12 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
                   gap: 1,
                 }}
               >
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {related(category)} relacionados
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
+                >
+                  {related(category)} {related(category) === 1 ? "publicación" : "publicaciones"}
                 </Typography>
                 <ArrowRight size={18} aria-hidden="true" />
               </Box>
@@ -141,9 +133,14 @@ export function CategoryCards({ categories }: { categories: Category[] }) {
         ))}
       </Box>
       {categories.length === 0 && (
-        <Typography component="p" sx={{ p: 2, textAlign: "center", color: "text.secondary" }}>
-          No hay categorías disponibles.
-        </Typography>
+        <Paper
+          component="p"
+          role="status"
+          variant="outlined"
+          sx={{ p: 3, m: 0, textAlign: "center", color: "text.secondary", borderColor: "#d9e1dc" }}
+        >
+          No hay categorías que coincidan con tu búsqueda.
+        </Paper>
       )}
     </>
   );

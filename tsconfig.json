@@ -19,7 +19,8 @@
     "types": ["vitest/globals"],
     "paths": { "@/*": ["./*"] },
     "allowJs": true,
-    "incremental": true
+    "incremental": true,
+    "tsBuildInfoFile": ".next/cache/tsconfig.tsbuildinfo"
   },
   "include": [
     "next-env.d.ts",
@@ -28,5 +29,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", ".local"]
 }

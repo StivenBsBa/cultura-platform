@@ -1,24 +1,23 @@
-import { requireAdmin } from "@/lib/auth/guards";
-import { mediaRepository } from "@/lib/repositories/media.repository";
+import type { Metadata } from "next";
+import { requireContentManager } from "@/lib/auth/guards";
+
+export const metadata: Metadata = { title: "Biblioteca de imágenes" };
+import { libraryQuery, listLibrary, pageSize } from "@/lib/repositories/media-library";
 import { MediaGrid } from "@/components/admin/media-grid";
-import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
-export default async function ManagedMediaPage() {
-  await requireAdmin();
-  const media = await mediaRepository.list();
-
+export default async function ManagedMediaPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const actor = await requireContentManager();
+  const query = libraryQuery.parse(await searchParams);
+  if (actor.role !== "ADMIN") query.owner = "";
+  const result = await listLibrary(actor, query);
   return (
     <PageContainer component="main">
-      <DashboardPageHeader
-        title="Biblioteca de imágenes"
-        description="Sube imágenes y añade descripciones para que más personas puedan entender su contenido."
-      />
-      <MediaGrid
-        key={media.map((item) => item.id).join(":")}
-        initial={media.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))}
-      />
+      <MediaGrid admin={actor.role === "ADMIN"} query={query} {...result} pageSize={pageSize} />
     </PageContainer>
   );
 }

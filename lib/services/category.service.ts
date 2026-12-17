@@ -1,6 +1,7 @@
 import { categoryRepository } from "@/lib/repositories/category.repository";
 import { slugify } from "@/lib/utils/slug";
 export const categoryService = {
+  listAdmin: () => categoryRepository.listAdmin(),
   list: (scope?: "EVENT" | "PLACE") => categoryRepository.list(scope),
   findBySlug: (slug: string) => categoryRepository.findBySlug(slug),
   create: (input: {

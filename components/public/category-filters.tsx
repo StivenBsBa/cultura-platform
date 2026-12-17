@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Box, Button, TextField } from "@mui/material";
+import { Box, Button, Paper } from "@mui/material";
+import { SmartSearchBar } from "@/components/ui/smart-search-bar";
+import { ActiveFiltersBar, type ActiveFilterChip } from "@/components/ui/active-filters-bar";
 
 export type CategoryScope = "EVENT" | "PLACE" | "BOTH";
+
+const SCOPE_LABELS: Record<CategoryScope, string> = {
+  EVENT: "Eventos",
+  PLACE: "Lugares",
+  BOTH: "Eventos y lugares",
+};
 
 export function CategoryFilters({
   initialQuery,
@@ -19,65 +27,90 @@ export function CategoryFilters({
   const [scope, setScope] = useState<CategoryScope | undefined>(initialScope);
   const [isPending, startTransition] = useTransition();
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
+  const updateUrl = useCallback(
+    (nextQuery: string, nextScope?: CategoryScope) => {
       const next = new URLSearchParams(searchParams.toString());
-      const normalized = query.trim();
+      const normalized = nextQuery.trim();
       if (normalized) next.set("q", normalized);
       else next.delete("q");
-
-      const current = searchParams.toString();
+      if (nextScope) next.set("scope", nextScope);
+      else next.delete("scope");
       const target = next.toString();
-      if (target !== current) {
-        startTransition(() => router.replace(target ? `/categorias?${target}` : "/categorias"));
+      if (target !== searchParams.toString()) {
+        startTransition(() =>
+          router.replace(target ? `/categorias?${target}` : "/categorias", { scroll: false }),
+        );
       }
-    }, 250);
+    },
+    [router, searchParams],
+  );
 
-    return () => window.clearTimeout(timer);
-  }, [query, router, searchParams]);
-
-  function applySearch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = new URLSearchParams(searchParams.toString());
-    const normalized = query.trim();
-    if (normalized) next.set("q", normalized);
-    else next.delete("q");
-    startTransition(() => router.replace(next.toString() ? `/categorias?${next}` : "/categorias"));
-  }
+  const handleSearchChange = useCallback(
+    (nextQuery: string) => {
+      setQuery(nextQuery);
+      updateUrl(nextQuery, scope);
+    },
+    [scope, updateUrl],
+  );
 
   function selectScope(nextScope?: CategoryScope) {
     setScope(nextScope);
-    const next = new URLSearchParams(searchParams.toString());
-    if (nextScope) next.set("scope", nextScope);
-    else next.delete("scope");
-    startTransition(() => router.replace(next.toString() ? `/categorias?${next}` : "/categorias"));
+    updateUrl(query, nextScope);
+  }
+
+  function clearAll() {
+    setQuery("");
+    setScope(undefined);
+    startTransition(() => router.replace("/categorias", { scroll: false }));
+  }
+
+  const activeChips: ActiveFilterChip[] = [];
+  if (scope) {
+    activeChips.push({
+      key: "scope",
+      label: `Tipo: ${SCOPE_LABELS[scope]}`,
+      onRemove: () => selectScope(undefined),
+    });
   }
 
   return (
-    <>
+    <Paper
+      variant="outlined"
+      sx={{
+        p: { xs: 1.5, sm: 2 },
+        mb: 2.5,
+        borderRadius: 2,
+        borderColor: "#d9e1dc",
+        bgcolor: "var(--cultura-surface)",
+        display: "grid",
+        gap: 1.5,
+      }}
+    >
       <Box
         component="form"
-        onSubmit={applySearch}
+        onSubmit={(event) => {
+          event.preventDefault();
+          updateUrl(query, scope);
+        }}
         sx={{
           display: "grid",
           gridTemplateColumns: { xs: "1fr", sm: "minmax(0, 1fr) auto" },
-          gap: 1.5,
-          mb: 2.5,
+          gap: 1.25,
+          alignItems: "center",
         }}
         role="search"
         aria-label="Buscar categorías"
       >
-        <TextField
+        <SmartSearchBar
+          scope="categories"
           name="q"
-          label="Buscar categoría"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Ej. música…"
-          size="small"
-          fullWidth
-          slotProps={{ htmlInput: { maxLength: 80, autoComplete: "off" } }}
+          ariaLabel="Buscar categoría"
+          placeholder="Ej. música, museos, patrimonio, conciertos…"
+          initialValue={initialQuery}
+          maxLength={80}
+          onSearchChange={handleSearchChange}
         />
-        <Button type="submit" variant="contained" sx={{ minHeight: { xs: 44, sm: 40 } }}>
+        <Button type="submit" variant="outlined" sx={{ minHeight: 44 }}>
           Buscar
         </Button>
       </Box>
@@ -86,7 +119,7 @@ export function CategoryFilters({
         component="nav"
         aria-label="Filtrar categorías por tipo"
         aria-busy={isPending}
-        sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2.5 }}
+        sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}
       >
         {(
           [
@@ -102,12 +135,15 @@ export function CategoryFilters({
             onClick={() => selectScope(value)}
             variant={(!scope && !value) || scope === value ? "contained" : "outlined"}
             size="small"
+            sx={{ minHeight: 38 }}
             aria-pressed={(!scope && !value) || scope === value}
           >
             {label}
           </Button>
         ))}
       </Box>
-    </>
+
+      <ActiveFiltersBar chips={activeChips} onClearAll={clearAll} clearLabel="Limpiar" />
+    </Paper>
   );
 }

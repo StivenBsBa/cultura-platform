@@ -1,77 +1,29 @@
-import { ContentStatus, Role } from "@/generated/prisma/client";
+import type { ContentStatus, Role } from "@/generated/prisma/client";
 
 export type Actor = { id: string; role: Role };
-export type ContentAction =
-  | "EDIT"
-  | "DELETE"
-  | "SUBMIT_REVIEW"
-  | "APPROVE"
-  | "REJECT"
-  | "PUBLISH"
-  | "ARCHIVE";
-const contentRoles: readonly Role[] = [Role.CREATOR, Role.MODERATOR, Role.ADMIN];
-const moderationRoles: readonly Role[] = [Role.MODERATOR, Role.ADMIN];
-export const canCreateContent = (actor: Actor) => contentRoles.includes(actor.role);
-export const canEditEvent = (actor: Actor, authorId: string, authorRole?: Role) =>
-  actor.role === Role.ADMIN ||
-  (actor.id === authorId && canCreateContent(actor)) ||
-  (actor.role === Role.MODERATOR && authorRole === Role.CREATOR);
-export const canDeleteEvent = canEditEvent;
-export const canEditPlace = canEditEvent;
-export const canDeletePlace = canEditEvent;
-export const canModerate = (actor: Actor) => moderationRoles.includes(actor.role);
-export const canManageUsers = (actor: Actor) => actor.role === Role.ADMIN;
-export const canTransitionContent = (
-  actor: Actor,
-  authorId: string,
-  authorRole: Role,
-  currentStatus: ContentStatus,
-  nextStatus: ContentStatus,
-) => {
-  if (currentStatus === nextStatus) return true;
-  if (actor.role === Role.ADMIN) return true;
-  if (actor.id === authorId && actor.role === Role.MODERATOR)
-    return nextStatus === ContentStatus.PENDING_REVIEW;
-  if (actor.id === authorId && actor.role === Role.CREATOR)
-    return nextStatus === ContentStatus.DRAFT || nextStatus === ContentStatus.PENDING_REVIEW;
-  return (
-    actor.role === Role.MODERATOR &&
-    authorRole === Role.CREATOR &&
-    currentStatus === ContentStatus.PENDING_REVIEW &&
-    ([ContentStatus.PUBLISHED, ContentStatus.REJECTED] as ContentStatus[]).includes(nextStatus)
-  );
-};
+type Content = { authorId: string; status: ContentStatus; withdrawnByAdmin: boolean };
+export type ContentAction = "EDIT" | "DELETE" | "PUBLISH" | "ARCHIVE" | "WITHDRAW";
+export const canCreateContent = (actor: Actor) =>
+  actor.role === "CREATOR" || actor.role === "ADMIN";
+export const canManageUsers = (actor: Actor) => actor.role === "ADMIN";
+export const canManageContent = (actor: Actor, authorId: string) =>
+  actor.role === "ADMIN" || (actor.role === "CREATOR" && actor.id === authorId);
 
-export const contentActionsFor = (
-  actor: Actor,
-  authorId: string,
-  authorRole: Role,
-  status: ContentStatus,
-): ContentAction[] => {
-  if (actor.role === Role.ADMIN) {
-    return [
-      "EDIT",
-      "DELETE",
-      ...(status !== ContentStatus.PUBLISHED ? (["PUBLISH"] as const) : []),
-      ...(status === ContentStatus.PENDING_REVIEW ? (["REJECT"] as const) : []),
-      ...(status !== ContentStatus.ARCHIVED ? (["ARCHIVE"] as const) : []),
-    ];
-  }
-  if (actor.id === authorId && actor.role === Role.CREATOR) {
-    return [
-      "EDIT",
-      "DELETE",
-      ...(([ContentStatus.DRAFT, ContentStatus.REJECTED] as ContentStatus[]).includes(status)
-        ? (["SUBMIT_REVIEW"] as const)
-        : []),
-    ];
-  }
-  if (actor.id === authorId && actor.role === Role.MODERATOR) return ["EDIT", "DELETE"];
-  if (
-    actor.role === Role.MODERATOR &&
-    authorRole === Role.CREATOR &&
-    status === ContentStatus.PENDING_REVIEW
-  )
-    return ["EDIT", "DELETE", "APPROVE", "REJECT"];
-  return [];
-};
+export function canTransitionContent(actor: Actor, item: Content, next: ContentStatus) {
+  if (!canManageContent(actor, item.authorId)) return false;
+  if (item.withdrawnByAdmin && actor.role !== "ADMIN") return next === "ARCHIVED";
+  if (next === "ARCHIVED") return item.status !== "DRAFT";
+  // An administrator removing somebody else's publication must use withdrawal.
+  if (next === "DRAFT" && actor.id !== item.authorId && item.status === "PUBLISHED") return false;
+  return next === "PUBLISHED" || next === "DRAFT";
+}
+
+export function contentActionsFor(actor: Actor, item: Content): ContentAction[] {
+  if (!canManageContent(actor, item.authorId)) return [];
+  const actions: ContentAction[] = ["EDIT", "DELETE"];
+  if (item.status !== "PUBLISHED" && canTransitionContent(actor, item, "PUBLISHED"))
+    actions.push("PUBLISH");
+  if (item.status === "PUBLISHED")
+    actions.push(actor.id === item.authorId ? "ARCHIVE" : "WITHDRAW");
+  return actions;
+}

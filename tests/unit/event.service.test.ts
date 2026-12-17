@@ -3,7 +3,7 @@ import { ContentStatus, Role } from "@/generated/prisma/client";
 vi.mock("@/lib/repositories/event.repository", () => ({
   eventRepository: {
     findMany: vi.fn().mockResolvedValue([]),
-    findPublicUpcoming: vi.fn().mockResolvedValue({ data: [], total: 0 }),
+    page: vi.fn().mockResolvedValue({ data: [], total: 0 }),
     count: vi.fn().mockResolvedValue(0),
     create: vi.fn().mockImplementation((data) => data),
   },
@@ -41,25 +41,25 @@ describe("eventService", () => {
       data: [],
       total: 0,
     }));
-  it.each([ContentStatus.DRAFT, ContentStatus.PENDING_REVIEW])(
+  it.each([ContentStatus.DRAFT, ContentStatus.ARCHIVED])(
     "nunca aplica el estado interno %s a un listado público",
     async (status) => {
       await eventService.list({ page: 1, pageSize: 20, sort: "upcoming", status } as never);
 
-      expect(eventRepository.findPublicUpcoming).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          from: expect.any(Date),
-        }),
+      expect(eventRepository.page).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ from: expect.any(Date) }),
+        { status: "PUBLISHED" },
       );
     },
   );
-  it("deja una propuesta de creador en revisión", async () => {
+  it("publica el evento y sus fechas directamente", async () => {
     const result = await eventService.create(
       { id: "creator-1", role: Role.CREATOR },
       {
-        ...input(ContentStatus.PENDING_REVIEW),
+        ...input(ContentStatus.PUBLISHED),
         occurrences: [
-          ...input(ContentStatus.PENDING_REVIEW).occurrences,
+          ...input(ContentStatus.PUBLISHED).occurrences,
           {
             startsAt: new Date("2026-10-11T10:00:00Z"),
             endsAt: new Date("2026-10-11T11:00:00Z"),
@@ -68,16 +68,16 @@ describe("eventService", () => {
         ],
       },
     );
-    expect(result.status).toBe(ContentStatus.PENDING_REVIEW);
+    expect(result.status).toBe(ContentStatus.PUBLISHED);
     expect(
       (result.occurrences as unknown as { create: Array<{ status: ContentStatus }> }).create.map(
         ({ status }) => status,
       ),
-    ).toEqual([ContentStatus.PENDING_REVIEW, ContentStatus.PENDING_REVIEW]);
+    ).toEqual([ContentStatus.PUBLISHED, ContentStatus.PUBLISHED]);
   });
-  it("impide que un creador publique directamente", async () => {
+  it("impide que un usuario sin permisos publique directamente", async () => {
     await expect(
-      eventService.create({ id: "creator-1", role: Role.CREATOR }, input(ContentStatus.PUBLISHED)),
+      eventService.create({ id: "creator-1", role: Role.USER }, input(ContentStatus.PUBLISHED)),
     ).rejects.toThrow("FORBIDDEN");
   });
   it("rechaza mediaId de contenido que no exista o no pertenezca al actor", async () => {
@@ -85,7 +85,7 @@ describe("eventService", () => {
       eventService.create(
         { id: "creator-1", role: Role.CREATOR },
         {
-          ...input(ContentStatus.PENDING_REVIEW),
+          ...input(ContentStatus.PUBLISHED),
           content: {
             type: "doc",
             content: [{ type: "image", attrs: { mediaId: "clx123456789012345678901" } }],
@@ -99,7 +99,7 @@ describe("eventService", () => {
     await expect(
       eventService.create(
         { id: "creator-1", role: Role.CREATOR },
-        { ...input(ContentStatus.PENDING_REVIEW), categoryIds: ["clx123456789012345678901"] },
+        { ...input(ContentStatus.PUBLISHED), categoryIds: ["clx123456789012345678901"] },
       ),
     ).rejects.toThrow("INVALID_CATEGORY_SCOPE");
   });

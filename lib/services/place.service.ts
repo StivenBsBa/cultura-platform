@@ -1,11 +1,6 @@
+import { assertContentVersion, publicationChange } from "./content-publication";
 import { ContentStatus, Prisma } from "@/generated/prisma/client";
-import {
-  canCreateContent,
-  canEditPlace,
-  canManageUsers,
-  canTransitionContent,
-  type Actor,
-} from "@/lib/permissions";
+import { canCreateContent, type Actor } from "@/lib/permissions";
 import { placeRepository } from "@/lib/repositories/place.repository";
 import { richTextForStorage } from "@/lib/content/rich-text-media";
 import {
@@ -15,7 +10,6 @@ import {
 } from "@/lib/services/content-media-access";
 import { slugify } from "@/lib/utils/slug";
 import type { z } from "zod";
-import { searchVariants } from "@/lib/utils/search";
 import type {
   placeCreateSchema,
   placeQuerySchema,
@@ -26,27 +20,13 @@ type PlaceCreate = z.infer<typeof placeCreateSchema>;
 type PlaceUpdate = z.infer<typeof placeUpdateSchema>;
 type PlaceQuery = z.infer<typeof placeQuerySchema>;
 export const placeService = {
-  async list(query: PlaceQuery) {
-    const where: Prisma.PlaceWhereInput = {
-      // Este service respalda únicamente listados públicos. Los estados internos
-      // se consultan mediante repositorios en vistas protegidas.
-      status: ContentStatus.PUBLISHED,
-      ...(query.search
-        ? {
-            OR: searchVariants(query.search).map((term) => ({
-              name: { contains: term, mode: "insensitive" as const },
-            })),
-          }
-        : {}),
-      ...(query.category ? { categories: { some: { category: { slug: query.category } } } } : {}),
-      ...(query.city ? { city: { slug: query.city } } : {}),
-      ...(query.cityId ? { cityId: query.cityId } : {}),
-    };
-    const [data, total] = await Promise.all([
-      placeRepository.findMany(where, (query.page - 1) * query.pageSize, query.pageSize),
-      placeRepository.count(where),
-    ]);
-    return { data, total };
+  list: (query: PlaceQuery) => placeRepository.page(query, { status: ContentStatus.PUBLISHED }),
+  managed(actor: Actor, query: PlaceQuery, status?: ContentStatus) {
+    if (!canCreateContent(actor)) throw new Error("FORBIDDEN");
+    return placeRepository.page(query, {
+      status,
+      authorId: actor.role === "ADMIN" ? undefined : actor.id,
+    });
   },
   findById: (id: string) => placeRepository.findById(id),
   findBySlug: (slug: string) => placeRepository.findBySlug(slug),
@@ -67,16 +47,14 @@ export const placeService = {
     await assertCoverAccess(actor, input.coverMediaId);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "PLACE");
-    const initialStatus =
-      actor.role === "MODERATOR"
-        ? ContentStatus.PENDING_REVIEW
-        : (input.status ?? ContentStatus.DRAFT);
-    if (!canTransitionContent(actor, actor.id, actor.role, ContentStatus.DRAFT, initialStatus))
-      throw new Error("FORBIDDEN");
+    const initialStatus = input.status ?? ContentStatus.DRAFT;
+    if (initialStatus === "ARCHIVED") throw new Error("FORBIDDEN");
     return placeRepository.create(
       {
         name: input.name,
-        slug: input.slug || `${slugify(input.name)}-${Date.now().toString(36)}`,
+        slug:
+          input.slug ||
+          `${slugify(input.name).slice(0, 165).replace(/-+$/, "") || "lugar"}-${Date.now().toString(36)}`,
         summary: input.summary,
         content:
           input.content == null
@@ -84,6 +62,9 @@ export const placeService = {
             : (richTextForStorage(input.content) as Prisma.InputJsonValue),
         coverMedia: input.coverMediaId ? { connect: { id: input.coverMediaId } } : undefined,
         address: input.address,
+        ...(input.openingHours !== undefined ? { openingHours: input.openingHours } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.website !== undefined ? { website: input.website } : {}),
         author: { connect: { id: actor.id } },
         city: { connect: { id: input.cityId } },
         categories: {
@@ -97,22 +78,18 @@ export const placeService = {
       input.lng,
     );
   },
-  async update(actor: Actor, id: string, input: PlaceUpdate) {
+  async update(actor: Actor, id: string, input: PlaceUpdate, version?: string | null) {
     const place = await placeRepository.findById(id);
     if (!place) throw new Error("NOT_FOUND");
-    if (!canEditPlace(actor, place.authorId, place.author.role)) throw new Error("FORBIDDEN");
+    const { fields, transition } = publicationChange(actor, place, input.status, version);
     await assertCoverAccess(actor, input.coverMediaId);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "PLACE");
-    const requestedStatus = (input as { status?: ContentStatus }).status;
-    if (
-      requestedStatus &&
-      !canTransitionContent(actor, place.authorId, place.author.role, place.status, requestedStatus)
-    )
-      throw new Error("FORBIDDEN");
+
     const { lat, lng, categoryIds, cityId, coverMediaId, content, ...rest } = input;
     const data: Prisma.PlaceUpdateInput = {
       ...rest,
+      ...fields,
       ...(content !== undefined
         ? {
             content:
@@ -138,27 +115,18 @@ export const placeService = {
           }
         : {}),
     };
-    const updated = await placeRepository.update(
+    return placeRepository.update(
       id,
       data,
+      place.updatedAt,
+      transition,
       lat !== undefined && lng !== undefined ? { lat, lng } : undefined,
     );
-    if (requestedStatus && requestedStatus !== place.status) {
-      const { auditRepository } = await import("@/lib/repositories/audit.repository");
-      await auditRepository.create({
-        actorId: actor.id,
-        action: "CONTENT_STATUS_CHANGED",
-        entity: "PLACE",
-        entityId: id,
-        metadata: { previousStatus: place.status, nextStatus: requestedStatus },
-      });
-    }
-    return updated;
   },
-  async delete(actor: Actor, id: string) {
+  async delete(actor: Actor, id: string, version?: string | null) {
     const place = await placeRepository.findById(id);
     if (!place) throw new Error("NOT_FOUND");
-    if (!canEditPlace(actor, place.authorId, place.author.role)) throw new Error("FORBIDDEN");
-    await placeRepository.delete(id);
+    assertContentVersion(actor, place, version);
+    await placeRepository.delete(id, place.updatedAt);
   },
 };

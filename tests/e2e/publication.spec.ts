@@ -13,23 +13,28 @@ test("guarda y recupera un borrador con portada sin publicarlo", async ({ page }
   await page.getByLabel("Correo electrónico").fill(E2E_LOGIN_EMAIL!);
   await page.getByLabel("Contraseña", { exact: true }).fill(E2E_LOGIN_PASSWORD!);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("link", { name: "Crear evento" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/perfil$/);
+  await page.goto("/dashboard/gestion/eventos/nuevo");
   const name = "Taller de grabado " + randomUUID().slice(0, 8);
   const title = page.getByLabel("Nombre", { exact: true });
   await title.fill(name);
   await expect(page.getByText("Cambios sin guardar", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir menú del panel" }).click();
   const dialog = page.waitForEvent("dialog");
-  const click = page.getByRole("link", { name: "Volver a mi cuenta" }).click();
+  const click = page
+    .getByRole("navigation", { name: "Navegación del Dashboard móvil" })
+    .locator("a[href='/dashboard/perfil']")
+    .click();
   const prompt = await dialog;
   await prompt.dismiss();
   await click;
   expect(prompt.type()).toBe("confirm");
+  await page.keyboard.press("Escape");
   await expect(title).toHaveValue(name);
   page.on("dialog", (dialog) => dialog.accept());
   await page.goBack();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole("link", { name: "Crear lugar" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/perfil$/);
+  await page.goto("/dashboard/gestion/lugares/nuevo");
   await expect(title).toHaveValue("");
   await title.fill("Lugar temporal");
   await page.reload();
@@ -39,7 +44,7 @@ test("guarda y recupera un borrador con portada sin publicarlo", async ({ page }
   await page.getByRole("button", { name: "Recuperar cambios" }).click();
   await expect(title).toHaveValue(name);
   await page
-    .getByPlaceholder("Describe la propuesta", { exact: false })
+    .getByPlaceholder("Resume el contenido", { exact: false })
     .fill("Una introducción a la impresión artesanal.");
   await page.getByRole("combobox", { name: "Lugar", exact: true }).click();
   await page.getByRole("option").nth(1).click();
@@ -71,7 +76,7 @@ test("guarda y recupera un borrador con portada sin publicarlo", async ({ page }
   await page.getByRole("button", { name: "Vista previa" }).click();
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   await expect(preview).toContainText(name);
-  await expect(preview).toContainText("09:00");
+  await expect(preview).toContainText(/9:00\s*a\.\s*m\./i);
   await expect(preview).toContainText("Entrada libre");
   await preview.getByRole("button", { name: "Volver a editar" }).click();
   const save = page.waitForResponse(

@@ -1,42 +1,68 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { confirmDestructive, notifyAction } from "@/components/ui/confirm-action";
+import { useState } from "react";
+import { Alert } from "@mui/material";
 import { Button } from "@/components/ui/button";
+import { ActionGroup } from "@/components/ui/entity-card";
+
 export function MediaDeleteButton({
   id,
-  name,
   onDeleted,
+  busy,
+  onBusy,
 }: {
   id: string;
-  name: string;
-  onDeleted?: () => void;
+  onDeleted: () => void;
+  busy: boolean;
+  onBusy: (value: boolean) => void;
 }) {
-  const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState("");
   async function remove() {
-    if (
-      !(await confirmDestructive(
-        `¿Eliminar “${name}”?`,
-        "También se eliminará el archivo de RustFS.",
-      ))
-    )
-      return;
-    const response = await fetch(`/api/v1/admin/media/${id}`, { method: "DELETE" });
-    const result = await response.json().catch(() => null);
-    if (!response.ok) {
-      await notifyAction(
-        "No se pudo eliminar",
-        "error",
-        result?.error?.message ?? "Error inesperado",
+    if (busy) return;
+    onBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/admin/media/" + id, { method: "DELETE" });
+      if (response.ok) {
+        onDeleted();
+        return;
+      }
+      const result = await response.json().catch(() => null);
+      setError(
+        response.status === 409
+          ? result?.error?.message
+          : "No se pudo eliminar la imagen. Actualiza o vuelve a intentarlo.",
       );
-      return;
+    } catch {
+      setError("Revisa la conexión e inténtalo de nuevo.");
+    } finally {
+      onBusy(false);
     }
-    await notifyAction("Media eliminada", "success");
-    onDeleted?.();
-    router.refresh();
   }
+  if (!confirm)
+    return (
+      <Button type="button" variant="destructive" onClick={() => setConfirm(true)}>
+        Eliminar
+      </Button>
+    );
   return (
-    <Button variant="destructive" type="button" onClick={() => void remove()}>
-      Eliminar
-    </Button>
+    <div>
+      <Alert severity="warning">¿Eliminar definitivamente el archivo y su descripción?</Alert>
+      {error && <Alert severity="error">{error}</Alert>}
+      <ActionGroup>
+        <Button
+          type="button"
+          autoFocus
+          variant="outline"
+          disabled={busy}
+          onClick={() => setConfirm(false)}
+        >
+          Cancelar
+        </Button>
+        <Button type="button" variant="destructive" loading={busy} onClick={remove}>
+          Sí, eliminar
+        </Button>
+      </ActionGroup>
+    </div>
   );
 }

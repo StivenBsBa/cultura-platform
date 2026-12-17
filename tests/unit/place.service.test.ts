@@ -3,7 +3,7 @@ import { ContentStatus } from "@/generated/prisma/client";
 vi.mock("@/lib/repositories/place.repository", () => ({
   placeRepository: {
     findNearby: vi.fn().mockResolvedValue([{ id: "place", distanceMeters: 12 }]),
-    findMany: vi.fn().mockResolvedValue([]),
+    page: vi.fn().mockResolvedValue({ data: [], total: 0 }),
     count: vi.fn().mockResolvedValue(0),
   },
 }));
@@ -22,16 +22,14 @@ import { placeService } from "@/lib/services/place.service";
 describe("placeService", () => {
   it("delega nearby al repository PostGIS", async () =>
     expect(await placeService.nearby(6.2, -75.5, 5000)).toHaveLength(1));
-  it.each([ContentStatus.DRAFT, ContentStatus.PENDING_REVIEW])(
+  it.each([ContentStatus.DRAFT, ContentStatus.ARCHIVED])(
     "nunca aplica el estado interno %s a un listado público",
     async (status) => {
       await placeService.list({ page: 1, pageSize: 20, sort: "newest", status } as never);
 
-      expect(placeRepository.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({ status: ContentStatus.PUBLISHED }),
-        0,
-        20,
-      );
+      expect(placeRepository.page).toHaveBeenLastCalledWith(expect.anything(), {
+        status: ContentStatus.PUBLISHED,
+      });
     },
   );
   it("rechaza mediaId inválido en contenido enriquecido", async () => {
@@ -65,5 +63,19 @@ describe("placeService", () => {
         },
       ),
     ).rejects.toThrow("INVALID_CATEGORY_SCOPE");
+  });
+});
+
+describe("alcance del listado de gestión", () => {
+  const query = { page: 2, pageSize: 12, sort: "name" as const };
+  it.each(["CREATOR", "ADMIN"] as const)("restringe resultados para %s", async (role) => {
+    await placeService.managed({ id: "actor", role }, query, "ARCHIVED");
+    expect(placeRepository.page).toHaveBeenLastCalledWith(query, {
+      status: "ARCHIVED",
+      authorId: role === "ADMIN" ? undefined : "actor",
+    });
+  });
+  it("deniega USER", () => {
+    expect(() => placeService.managed({ id: "actor", role: "USER" }, query)).toThrow("FORBIDDEN");
   });
 });

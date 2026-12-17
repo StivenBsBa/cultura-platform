@@ -1,7 +1,20 @@
+import { ContentStatus } from "@/generated/prisma/client";
 import { favoriteRepository } from "@/lib/repositories/favorite.repository";
+
 export const favoriteService = {
   has: favoriteRepository.has,
-  list: (userId: string) => favoriteRepository.list(userId),
+  listIds: (userId: string) => favoriteRepository.listIds(userId),
+  async list(userId: string) {
+    const [events, places] = await favoriteRepository.list(userId);
+    const sanitizedEvents = events.map((row) => ({
+      ...row,
+      event:
+        row.event.place?.status === ContentStatus.PUBLISHED
+          ? row.event
+          : { ...row.event, place: undefined },
+    }));
+    return [sanitizedEvents, places] as const;
+  },
   async add(userId: string, type: "event" | "place", targetId: string) {
     const published =
       type === "event"

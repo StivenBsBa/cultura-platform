@@ -1,16 +1,25 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RegisterForm } from "@/components/forms/register-form";
-import { PageContainer } from "@/components/ui/page-container";
+import { AuthPageLayout } from "@/components/auth/auth-page-layout";
 
-export default function RegisterPage() {
+export const metadata: Metadata = {
+  title: "Crear cuenta",
+  description: "Regístrate en Cultura Platform para guardar favoritos y gestionar tu cuenta.",
+  robots: { index: false, follow: false },
+};
+
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}) {
+  const { callbackUrl } = await searchParams;
   return (
-    <PageContainer
-      component="main"
-      sx={{ minHeight: "70vh", display: "grid", placeItems: "center" }}
-    >
+    <AuthPageLayout active="register" callbackUrl={callbackUrl}>
       <Suspense fallback={null}>
         <RegisterForm />
       </Suspense>
-    </PageContainer>
+    </AuthPageLayout>
   );
 }

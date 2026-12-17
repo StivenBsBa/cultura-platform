@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("navega por Mi cuenta, busca usuarios y aísla la edición de imágenes", async ({ page }) => {
+test("navega por Mi perfil, busca usuarios y aísla la edición de imágenes", async ({ page }) => {
   const { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } = process.env;
   test.skip(
     !E2E_ADMIN_EMAIL || !E2E_ADMIN_PASSWORD,
@@ -12,9 +12,9 @@ test("navega por Mi cuenta, busca usuarios y aísla la edición de imágenes", a
   await page.getByLabel("Correo electrónico").fill(E2E_ADMIN_EMAIL!);
   await page.getByLabel("Contraseña", { exact: true }).fill(E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard(?:\/perfil)?$/);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Mi perfil" })).toBeVisible();
   await expect(main.getByRole("button", { name: "Editar perfil" })).toBeVisible();
   await main.getByRole("link", { name: /Usuarios/ }).click();
   await expect(main.getByRole("heading", { name: "Usuarios" })).toBeVisible();
@@ -28,18 +28,18 @@ test("navega por Mi cuenta, busca usuarios y aísla la edición de imágenes", a
   await expect(main.getByText("No hay usuarios que coincidan con la búsqueda.")).toBeVisible();
   await main.getByRole("link", { name: "Limpiar búsqueda" }).click();
   await expect(main.getByText("Resultados (0)")).toHaveCount(0);
-  const back = page.getByRole("link", { name: "Volver a mi cuenta" });
-  await back.click();
-  await main.getByRole("link", { name: /Pendientes de revisión/ }).click();
-  await expect(main.getByRole("heading", { name: /Eventos pendientes/ })).toBeVisible();
-  await expect(main.getByRole("heading", { name: /Lugares pendientes/ })).toBeVisible();
-  await back.click();
-  await main.getByRole("link", { name: /Biblioteca de imágenes/ }).click();
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Abrir menú del panel" }).click();
+  await page
+    .getByRole("navigation", { name: "Navegación del Dashboard móvil" })
+    .getByRole("link", { name: "Imágenes" })
+    .click();
   const search = main.getByRole("searchbox", { name: "Buscar imágenes" });
   await search.fill("inexistente-qa-173124");
-  await expect(main.getByText("No hay imágenes que coincidan con los filtros.")).toBeVisible();
-  await main.getByRole("button", { name: "Limpiar búsqueda" }).click();
-  const cards = main.getByRole("button").filter({ has: page.getByRole("heading", { level: 3 }) });
+  await main.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect(main.getByText(/No hay imágenes para esta selección/)).toBeVisible();
+  await main.getByRole("link", { name: "Limpiar", exact: true }).click();
+  const cards = main.getByRole("button").filter({ has: page.getByRole("img") });
   await cards.first().press("Enter");
   const modal = page.getByRole("dialog");
   await modal.getByRole("button", { name: "Editar descripción" }).click();
@@ -50,6 +50,9 @@ test("navega por Mi cuenta, busca usuarios y aísla la edición de imágenes", a
   await expect(modal.getByRole("button", { name: "Editar descripción" })).toBeVisible();
   await expect(modal.getByRole("textbox")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: "Filtros avanzados" }).click();
   await main.getByRole("checkbox", { name: "Sin descripción" }).check();
-  await expect(main.getByRole("status").filter({ hasText: /de .* imágenes/ })).toBeVisible();
+  await main.getByRole("button", { name: "Aplicar filtros" }).click();
+  await expect(page).toHaveURL(/missing=1/);
+  await expect(main.getByRole("status").filter({ hasText: /Resultados/ })).toBeVisible();
 });

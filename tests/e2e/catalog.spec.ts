@@ -33,14 +33,14 @@ test("registro e inicio de sesión desde una ficha guardan el favorito sin perde
   await expect(save).toBeFocused();
   await save.click();
   await dialog.getByRole("button", { name: "Registrarse" }).click();
-  const email = "qa-" + randomUUID() + "@example.test";
+  const email = process.env.E2E_CATALOG_EMAIL ?? `qa-${randomUUID()}@example.test`;
   const password = "Test-" + randomUUID();
   await dialog.getByLabel("Nombre", { exact: true }).fill("Visitante de prueba");
   await dialog.getByLabel("Correo electrónico").fill(email);
   await dialog.getByLabel("Contraseña", { exact: true }).fill(password);
   await dialog.getByLabel("Confirmar contraseña").fill(password);
   await dialog.getByRole("button", { name: "Registrarme" }).click();
-  await expect(dialog.getByRole("status")).toContainText("Cuenta creada");
+  await expect(dialog.getByRole("status")).toContainText("Solicitud recibida");
   await expect(dialog.getByLabel("Correo electrónico")).toHaveValue(email);
   await dialog.getByLabel("Contraseña", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Ingresar", exact: true }).click();

@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input } from "@/components/ui/form-field";
 import { useEffect, useState, type FormEvent } from "react";
@@ -62,9 +61,7 @@ export function RegisterForm({ dialog }: { dialog?: RegisterDialog }) {
         }
         const query = new URLSearchParams({ registered: "1", callbackUrl });
         router.replace(`/login?${query}`);
-      } else if (response.status === 409)
-        setError("Este correo ya está registrado. Usa otro correo o inicia sesión.");
-      else if (response.status === 429)
+      } else if (response.status === 429)
         setError("Demasiados intentos. Espera unos minutos antes de intentarlo de nuevo.");
       else
         setError(
@@ -84,14 +81,11 @@ export function RegisterForm({ dialog }: { dialog?: RegisterDialog }) {
       component="form"
       onSubmit={submit}
       sx={{
-        width: dialog ? "100%" : "min(100%, 420px)",
+        width: "100%",
         minWidth: 0,
         display: "grid",
         gap: 2,
-        p: dialog ? 0 : 2.5,
-        bgcolor: "background.paper",
-        borderRadius: 1.5,
-        boxShadow: dialog ? 0 : 1,
+        p: 0,
       }}
     >
       {!dialog && (
@@ -137,21 +131,14 @@ export function RegisterForm({ dialog }: { dialog?: RegisterDialog }) {
       <Button type="submit" loading={loading}>
         Registrarme
       </Button>
-      <Typography component="p" color="text.secondary">
-        ¿Ya tienes cuenta?{" "}
-        {dialog ? (
+      {dialog && (
+        <Typography component="p" color="text.secondary">
+          ¿Ya tienes cuenta?{" "}
           <Button type="button" variant="ghost" disabled={loading} onClick={dialog.onLogin}>
             Ingresar
           </Button>
-        ) : (
-          <Link
-            href={{ pathname: "/login", query: { callbackUrl } }}
-            style={{ textDecoration: "underline" }}
-          >
-            Ingresar
-          </Link>
-        )}
-      </Typography>
+        </Typography>
+      )}
     </Box>
   );
 }

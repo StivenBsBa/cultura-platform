@@ -4,6 +4,7 @@ import { Box, Divider, Paper, Typography } from "@mui/material";
 import { CalendarDays, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
+import { formatBogotaDateTime, formatPriceCOP } from "@/lib/utils/format";
 export function EventCard({
   event,
   actions,
@@ -12,7 +13,9 @@ export function EventCard({
     name: string;
     slug: string;
     price: { toString(): string };
-    occurrences: Array<{ startsAt: Date }>;
+    sessionId?: string;
+    occurrences: Array<{ id?: string; startsAt: Date }>;
+    categories?: { category: { name: string } }[];
     summary?: string | null;
     coverMedia?: { url: string } | null;
     status?: string;
@@ -21,6 +24,7 @@ export function EventCard({
   };
   actions?: ReactNode;
 }) {
+  const session = event.occurrences.find((o) => o.id === event.sessionId) ?? event.occurrences[0];
   return (
     <Paper
       component="article"
@@ -30,7 +34,7 @@ export function EventCard({
         minWidth: 0,
         display: "grid",
         gridTemplateColumns: event.coverMedia?.url
-          ? { xs: "1fr", md: "180px minmax(0, 1fr) 200px" }
+          ? { xs: "1fr", lg: "180px minmax(0, 1fr) 200px" }
           : { xs: "1fr", sm: "minmax(0, 1fr) 210px" },
         overflow: "hidden",
         borderRadius: 1.5,
@@ -49,8 +53,7 @@ export function EventCard({
           loading="lazy"
           sx={{
             width: "100%",
-            height: { xs: 210, md: "100%" },
-            minHeight: 230,
+            height: { xs: 165, lg: "100%" },
             objectFit: "cover",
           }}
         />
@@ -76,12 +79,7 @@ export function EventCard({
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "secondary.main" }}>
             <CalendarDays size={17} aria-hidden="true" />
             <Typography variant="body2" color="text.secondary">
-              {event.occurrences[0]?.startsAt
-                ? new Intl.DateTimeFormat("es-CO", {
-                    dateStyle: "medium",
-                    timeZone: "America/Bogota",
-                  }).format(event.occurrences[0].startsAt)
-                : "Próximamente"}
+              {session?.startsAt ? formatBogotaDateTime(session.startsAt) : "Próximamente"}
             </Typography>
           </Box>
           {event.status && <ContentStatusChip status={event.status} />}
@@ -105,12 +103,17 @@ export function EventCard({
             {event.summary.length > 160 ? "…" : ""}
           </Typography>
         )}
+        {!!event.categories?.length && (
+          <Typography variant="body2" color="secondary.main">
+            {event.categories.map((c) => c.category.name).join(" · ")}
+          </Typography>
+        )}
         {(event.place || event.author) && <Divider />}
         <Box sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.75 }}>
           {event.place && (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
               <MapPin size={16} aria-hidden="true" />
-              <Typography variant="body2" color="text.secondary" noWrap>
+              <Typography variant="body2" color="text.secondary">
                 {event.place.name}
               </Typography>
             </Box>
@@ -118,7 +121,7 @@ export function EventCard({
           {event.author && (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
               <UserRound size={16} aria-hidden="true" />
-              <Typography variant="body2" color="text.secondary" noWrap>
+              <Typography variant="body2" color="text.secondary">
                 {event.author.name ?? "Autor"}
               </Typography>
             </Box>
@@ -149,13 +152,7 @@ export function EventCard({
             color="text.primary"
             sx={{ m: 0, fontWeight: 700 }}
           >
-            {Number(event.price) === 0
-              ? "Entrada libre"
-              : new Intl.NumberFormat("es-CO", {
-                  style: "currency",
-                  currency: "COP",
-                  minimumFractionDigits: 0,
-                }).format(Number(event.price))}
+            {formatPriceCOP(event.price)}
           </Typography>
         </Box>
         <Box

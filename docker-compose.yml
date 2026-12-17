@@ -4,10 +4,13 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: runner
+      args:
+        NEXT_PUBLIC_MAP_STYLE_URL: ${NEXT_PUBLIC_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty}
 
     environment:
-      DATABASE_URL: ${EXTERNAL_DATABASE_URL:-postgresql://${POSTGRES_USER:-cultura}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cultura_platform}?schema=public}
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: ${EXTERNAL_RUNTIME_DATABASE_URL:-postgresql://cultura_runtime:${RUNTIME_PW:?Set RUNTIME_PW in .env}@postgres:5432/${POSTGRES_DB:-cultura_platform}?schema=public}
+      REDIS_URL: redis://default:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
 
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
       AUTH_URL: ${AUTH_URL:-http://localhost:3000}
@@ -19,15 +22,18 @@ services:
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-cultura-media}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID in .env}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in .env}
-      S3_FORCE_PATH_STYLE: "true"
+      S3_RUNTIME_ACCESS_KEY_ID: ${S3_RUNTIME_ACCESS_KEY_ID:?Set S3_RUNTIME_ACCESS_KEY_ID in .env}
+      S3_RUNTIME_SECRET_ACCESS_KEY: ${S3_RUNTIME_SECRET_ACCESS_KEY:?Set S3_RUNTIME_SECRET_ACCESS_KEY in .env}
+      S3_OPERATION_TIMEOUT_MS: ${S3_OPERATION_TIMEOUT_MS:-8000}
+      S3_CONNECTION_TIMEOUT_MS: ${S3_CONNECTION_TIMEOUT_MS:-1500}
+      S3_RESPONSE_TIMEOUT_MS: ${S3_RESPONSE_TIMEOUT_MS:-5000}
+      S3_MAX_ATTEMPTS: ${S3_MAX_ATTEMPTS:-1}
 
       GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
       GEOAPIFY_BASE_URL: ${GEOAPIFY_BASE_URL:-https://api.geoapify.com}
 
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
     networks:
       - public
@@ -76,15 +82,19 @@ services:
       target: bootstrap
 
     environment:
-      DATABASE_URL: ${EXTERNAL_DATABASE_URL:-postgresql://${POSTGRES_USER:-cultura}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-cultura_platform}?schema=public}
-      EXTERNAL_DATABASE_URL: ${EXTERNAL_DATABASE_URL:-}
-      RUN_DB_SEED: ${RUN_DB_SEED:-}
+      MIGRATION_DATABASE_URL: ${EXTERNAL_MIGRATION_DATABASE_URL:-postgresql://cultura_migrator:${MIGRATOR_PW:?Set MIGRATOR_PW in .env}@postgres:5432/${POSTGRES_DB:-cultura_platform}?schema=public}
+      EXTERNAL_RUNTIME_DATABASE_CONFIGURED: ${EXTERNAL_RUNTIME_DATABASE_URL:+true}
+      EXTERNAL_RUNTIME_DATABASE_URL: ${EXTERNAL_RUNTIME_DATABASE_URL:-}
+      EXTERNAL_MIGRATION_DATABASE_URL: ${EXTERNAL_MIGRATION_DATABASE_URL:-}
 
     depends_on:
       postgres:
         condition: service_healthy
 
     restart: "no"
+
+    security_opt:
+      - no-new-privileges:true
 
     networks:
       - backend
@@ -99,6 +109,9 @@ services:
       - ${RUSTFS_DATA_DIR:-/srv/cultura-platform/rustfs}:/data
 
     restart: "no"
+
+    security_opt:
+      - no-new-privileges:true
 
     networks:
       - backend
@@ -152,7 +165,8 @@ services:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID in .env}
       RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in .env}
       S3_BUCKET: ${S3_BUCKET:-cultura-media}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      APP_ACCESS_KEY: ${S3_RUNTIME_ACCESS_KEY_ID:?Set S3_RUNTIME_ACCESS_KEY_ID in .env}
+      APP_SECRET_KEY: ${S3_RUNTIME_SECRET_ACCESS_KEY:?Set S3_RUNTIME_SECRET_ACCESS_KEY in .env}
 
     entrypoint:
       - /bin/sh
@@ -174,13 +188,26 @@ services:
           sleep 2
         done
 
+        case "$${S3_BUCKET}" in
+          ""|*[!a-z0-9.-]*) echo "Invalid S3 bucket name." >&2; exit 1 ;;
+        esac
+        sed "s/__BUCKET__/$${S3_BUCKET}/g" /tmp/media-runtime-template.json > /tmp/media-runtime-policy.json
         /usr/bin/rc ls "rustfs/$${S3_BUCKET}" >/dev/null 2>&1 || /usr/bin/rc bucket create "rustfs/$${S3_BUCKET}"
+        /usr/bin/rc admin user add rustfs "$${APP_ACCESS_KEY}" "$${APP_SECRET_KEY}"
+        /usr/bin/rc admin policy create rustfs media-runtime /tmp/media-runtime-policy.json
+        /usr/bin/rc admin policy attach rustfs media-runtime --user "$${APP_ACCESS_KEY}"
+
+    volumes:
+      - ./docker/rustfs-runtime-policy.json:/tmp/media-runtime-template.json:ro
 
     depends_on:
       rustfs:
         condition: service_healthy
 
     restart: "no"
+
+    security_opt:
+      - no-new-privileges:true
 
     networks:
       - backend
@@ -192,10 +219,23 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-cultura}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-cultura_platform}
+      MIGRATOR_PW: ${MIGRATOR_PW:?Set MIGRATOR_PW in .env}
+      RUNTIME_PW: ${RUNTIME_PW:?Set RUNTIME_PW in .env}
 
     volumes:
       - postgres18_data:/var/lib/postgresql
-      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-postgis.sql:ro
+      - type: bind
+        source: ./docker/postgres-init.sql
+        target: /docker-entrypoint-initdb.d/01-postgis.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker/postgres-security-roles.sql
+        target: /docker-entrypoint-initdb.d/99-security-roles.sql
+        read_only: true
+        bind:
+          create_host_path: false
 
     ports:
       - "127.0.0.1:5432:5432"
@@ -224,16 +264,20 @@ services:
   redis:
     image: redis:7.4-alpine
 
-    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+
+    command: ["sh", "/usr/local/bin/cultura-redis.sh"]
 
     volumes:
       - redis_data:/data
+      - ./docker/redis-start.sh:/usr/local/bin/cultura-redis.sh:ro
 
     ports:
       - "127.0.0.1:6379:6379"
 
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
       interval: 5s
       timeout: 3s
       retries: 10

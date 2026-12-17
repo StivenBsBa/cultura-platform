@@ -1,19 +1,70 @@
-import { ContentStatus } from "@/generated/prisma/client";
+import { ContentStatus, EventModality } from "@/generated/prisma/client";
 import { z } from "zod";
 import { paginationSchema } from "./common";
 
+const optionalText = (max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
+const optionalHttpUrl = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .max(255)
+    .url("Ingresa una URL válida (ej. https://sitio.org).")
+    .refine((value) => {
+      try {
+        return ["http:", "https:"].includes(new URL(value).protocol);
+      } catch {
+        return false;
+      }
+    }, "La URL debe iniciar con http:// o https://.")
+    .nullable()
+    .optional(),
+);
+
+const instant = z.union([
+  z.date(),
+  z
+    .string()
+    .transform((value) => value.replace(/(T\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})$/, "$1:00$2"))
+    .pipe(z.iso.datetime({ offset: true }))
+    .transform((value) => new Date(value)),
+]);
 export const occurrenceSchema = z
-  .object({
+  .strictObject({
     id: z.string().cuid().optional(),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date(),
-    timezone: z.string().min(3).max(64),
+    startsAt: instant,
+    endsAt: instant,
+    timezone: z
+      .string()
+      .trim()
+      .min(3)
+      .max(64)
+      .refine((zone) => {
+        try {
+          new Intl.DateTimeFormat("es", { timeZone: zone });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Zona horaria inválida."),
   })
   .refine(({ startsAt, endsAt }) => endsAt > startsAt, "endsAt must be after startsAt");
-const categoryIdsSchema = z.array(z.string().cuid()).max(8);
+const categoryIdsSchema = z
+  .array(z.string().cuid())
+  .max(8)
+  .refine((ids) => new Set(ids).size === ids.length, "Categorías repetidas.");
 const contentSchema = z.record(z.string(), z.unknown()).optional().nullable();
-export const eventCreateSchema = z.object({
-  name: z.string().trim().min(3).max(180),
+export const eventCreateSchema = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .transform((v) => v.normalize("NFC").replace(/\s+/g, " "))
+    .pipe(z.string().min(3).max(180)),
   slug: z
     .string()
     .trim()
@@ -25,10 +76,24 @@ export const eventCreateSchema = z.object({
   content: contentSchema,
   coverMediaId: z.string().cuid().nullable().optional(),
   price: z.coerce.number().min(0).max(99_999_999),
-  capacity: z.coerce.number().int().positive().optional(),
+  capacity: z.coerce.number().int().positive().max(2147483647).nullable().optional(),
+  modality: z.nativeEnum(EventModality).optional(),
+  registrationUrl: optionalHttpUrl,
+  audience: optionalText(120),
   placeId: z.string().cuid(),
   categoryIds: categoryIdsSchema.default([]),
-  occurrences: z.array(occurrenceSchema).min(1).max(50),
+  occurrences: z
+    .array(occurrenceSchema)
+    .min(1)
+    .max(50)
+    .refine((items) => {
+      const ids = items.flatMap((i) => (i.id ? [i.id] : []));
+      return (
+        new Set(ids).size === ids.length &&
+        new Set(items.map((i) => i.startsAt.getTime() + "/" + i.endsAt.getTime())).size ===
+          items.length
+      );
+    }, "No repitas fechas ni identificadores."),
   status: z.nativeEnum(ContentStatus).optional(),
 });
 export const eventUpdateSchema = eventCreateSchema.partial().extend({
@@ -37,26 +102,39 @@ export const eventUpdateSchema = eventCreateSchema.partial().extend({
 });
 export const eventQuerySchema = paginationSchema
   .extend({
+    page: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(Math.floor(2147483647 / 100))
+      .default(1),
     search: z.string().trim().max(120).optional(),
-    category: z.string().max(80).optional(),
+    category: z.string().max(100).optional(),
+    cityId: z.string().cuid().optional(),
     city: z.string().max(80).optional(),
-    startsFrom: z.coerce.date().optional(),
-    startsTo: z.coerce.date().optional(),
-    period: z.enum(["upcoming", "all", "past", "today", "weekend", "next_7_days"]).optional(),
-    date: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
+    startsFrom: z
+      .union([z.iso.date().transform((v) => new Date(v + "T00:00:00-05:00")), instant])
       .optional(),
+    startsTo: z
+      .union([z.iso.date().transform((v) => new Date(v + "T23:59:59.999-05:00")), instant])
+      .optional(),
+    period: z.enum(["upcoming", "all", "past", "today", "weekend", "next_7_days"]).optional(),
+    date: z.iso.date().optional(),
     free: z
       .enum(["true", "false"])
       .transform((value) => value === "true")
       .optional(),
-    minPrice: z.coerce.number().min(0).optional(),
-    maxPrice: z.coerce.number().min(0).optional(),
+    minPrice: z.coerce.number().min(0).max(99_999_999).optional(),
+    maxPrice: z.coerce.number().min(0).max(99_999_999).optional(),
     sort: z.enum(["upcoming", "newest", "price_asc", "price_desc"]).default("upcoming"),
   })
   .refine(
     (input) => !input.startsFrom || !input.startsTo || input.startsFrom <= input.startsTo,
     "startsFrom must be before startsTo",
   )
+  .refine(
+    (q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice,
+    "Rango de precios inválido.",
+  )
   .strict();
+export type EventQuery = z.infer<typeof eventQuerySchema>;

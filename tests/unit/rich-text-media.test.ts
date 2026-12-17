@@ -48,3 +48,46 @@ describe("richText media references", () => {
     ).toThrow("INVALID_MEDIA_REFERENCE");
   });
 });
+
+describe("Contenido enriquecido seguro", () => {
+  it("descarta atributos de presentación no autorizados y enlaces fuera de la lista", () => {
+    const raw = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Visita",
+              marks: [
+                {
+                  type: "link",
+                  attrs: { href: "https://example.org/museo", style: "secret", target: "_self" },
+                },
+                { type: "link", attrs: { href: "data:text/plain,texto" } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    for (const normalize of [richTextForStorage, richTextForEditor]) {
+      const json = JSON.stringify(normalize(raw));
+      expect(json).not.toContain("style");
+      expect(json).not.toContain("data:");
+      expect(json).toContain("https://example.org/museo");
+    }
+  });
+  it("limita profundidad y rechaza contenido mal formado antes de recorrer las imágenes", () => {
+    let node: object = { type: "paragraph" };
+    for (let i = 0; i < 40; i++) node = { type: "blockquote", content: [node] };
+    for (const invalid of [
+      { type: "doc", content: [node] },
+      { type: "doc", content: "texto" },
+      { type: "doc", content: [{ type: "html" }] },
+    ]) {
+      expect(() => extractMediaIds(invalid)).toThrow("INVALID_RICH_TEXT");
+    }
+  });
+});

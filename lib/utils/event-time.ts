@@ -33,3 +33,29 @@ export function eventInputToIso(value: string, timezone: string) {
   }
   throw new Error("Fecha o zona horaria inválida");
 }
+
+export type EventWindow = { from?: Date; until?: Date; past?: boolean };
+export function eventWindow(
+  query: { period?: string; date?: string; startsFrom?: Date; startsTo?: Date; sort: string },
+  now: Date,
+): EventWindow {
+  const period = query.period ?? (query.sort === "upcoming" ? "upcoming" : "all");
+  const day = query.date ?? formatEventInput(now.toISOString(), "America/Bogota").slice(0, 10);
+  const midnight = new Date(eventInputToIso(day + "T00:00", "America/Bogota"));
+  const offset = (days: number) => new Date(midnight.getTime() + days * 86400000);
+  if (query.date) return { from: midnight, until: offset(1) };
+  if (query.startsFrom || query.startsTo)
+    return {
+      from: query.startsFrom,
+      until: query.startsTo && new Date(query.startsTo.getTime() + 1),
+    };
+  if (period === "past") return { until: now, past: true };
+  if (period === "today") return { from: midnight, until: offset(1) };
+  if (period === "next_7_days") return { from: now, until: offset(7) };
+  if (period === "weekend") {
+    const weekday = midnight.getUTCDay();
+    const saturday = weekday === 0 ? -1 : 6 - weekday;
+    return { from: offset(saturday), until: offset(saturday + 2) };
+  }
+  return period === "all" ? {} : { from: now };
+}

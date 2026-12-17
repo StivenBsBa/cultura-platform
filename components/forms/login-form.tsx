@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { internalCallbackUrl } from "@/lib/auth/callback-url";
 import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
@@ -55,14 +54,11 @@ export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
       ref={formRef}
       onSubmit={submit}
       sx={{
-        width: dialog ? "100%" : "min(100%, 420px)",
+        width: "100%",
         minWidth: 0,
         display: "grid",
         gap: 2,
-        p: dialog ? 0 : 2.5,
-        bgcolor: "background.paper",
-        borderRadius: 1.5,
-        boxShadow: dialog ? 0 : 1,
+        p: 0,
       }}
     >
       {!dialog && (
@@ -77,7 +73,7 @@ export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
       )}
       {registered && (
         <Typography component="p" role="status">
-          Cuenta creada. Inicia sesión para continuar.
+          Solicitud recibida. Inicia sesión para continuar.
         </Typography>
       )}
       {passwordChanged && (
@@ -125,21 +121,14 @@ export function LoginForm({ dialog }: { dialog?: LoginDialog }) {
       <Button type="submit" loading={loading}>
         Ingresar
       </Button>
-      <Typography component="p" color="text.secondary">
-        ¿No tienes cuenta?{" "}
-        {dialog ? (
+      {dialog && (
+        <Typography component="p" color="text.secondary">
+          ¿No tienes cuenta?{" "}
           <Button type="button" variant="ghost" disabled={loading} onClick={dialog.onRegister}>
             Registrarse
           </Button>
-        ) : (
-          <Link
-            href={{ pathname: "/registro", query: { callbackUrl } }}
-            style={{ textDecoration: "underline" }}
-          >
-            Registrarse
-          </Link>
-        )}
-      </Typography>
+        </Typography>
+      )}
     </Box>
   );
 }

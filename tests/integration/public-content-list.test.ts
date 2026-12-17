@@ -25,9 +25,9 @@ describe("listados públicos de contenido", () => {
 
   it.each([
     ["eventos", getEvents, "DRAFT"],
-    ["eventos", getEvents, "PENDING_REVIEW"],
+    ["eventos", getEvents, "ARCHIVED"],
     ["lugares", getPlaces, "DRAFT"],
-    ["lugares", getPlaces, "PENDING_REVIEW"],
+    ["lugares", getPlaces, "ARCHIVED"],
   ])("rechaza status=%s interno para %s", async (resource, handler, status) => {
     list.mockClear();
     const response = await handler(

@@ -1,59 +1,68 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth/guards";
-import { userRepository } from "@/lib/repositories/user.repository";
-import { UsersTable } from "@/components/admin/users-table";
-import { Box, Typography } from "@mui/material";
-import { PageContainer } from "@/components/ui/page-container";
-import { UserSearch } from "@/components/admin/user-search";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 
-const pageSize = 24;
+export const metadata: Metadata = { title: "Gestión de usuarios" };
+import { requireAdmin } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
+import { listAccounts } from "@/lib/repositories/admin-users.repository";
+import { adminUsersQuerySchema } from "@/lib/validations/user.schema";
+import { UsersTable } from "@/components/admin/users-table";
+import { UserSearch } from "@/components/admin/user-search";
+import { PageContainer } from "@/components/ui/page-container";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { Box, Typography } from "@mui/material";
+
 export default async function ManagedUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await requireAdmin();
   const params = await searchParams;
-  const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const total = await userRepository.count(query, actor.id);
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(pages, Math.max(1, Math.trunc(Number(params.page)) || 1));
-  const users = await userRepository.findMany((page - 1) * pageSize, pageSize, query, actor.id);
-  const href = (index: number) => ({
+  const fields = adminUsersQuerySchema.shape;
+  const query = {
+    search: fields.search.catch("").parse(params.q) ?? "",
+    role: fields.role.catch(undefined).parse(params.role),
+    sort: fields.sort.catch("newest").parse(params.sort),
+    page: fields.page.catch(1).parse(params.page),
+    pageSize: 24,
+  };
+  const [{ users, total, pages, page }, cities] = await Promise.all([
+    listAccounts(actor.id, query),
+    prisma.city.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const filters = { q: query.search, role: query.role ?? "", sort: query.sort };
+  const href = (page: number) => ({
     pathname: "/dashboard/gestion/usuarios",
-    query: { q: query, page: index },
+    query: { ...filters, page },
   });
-
   return (
     <PageContainer component="main">
       <DashboardPageHeader
         title="Usuarios"
         description={
           <>
-            Revisa cuentas y cambia roles cuando corresponda. Para editar tu cuenta, abre{" "}
+            Gestiona las demás cuentas. Para editar la tuya, abre{" "}
             <Link href="/dashboard/perfil">Mi perfil</Link>.
           </>
         }
       />
-      <UserSearch initialQuery={query} />
+      <UserSearch {...filters} />
       <Box
         component="nav"
         aria-label="Páginas de usuarios"
         sx={{
           display: "flex",
           alignItems: "center",
-          gap: 2,
+          gap: 1.5,
           flexWrap: "wrap",
-          mb: 2,
-          p: 1.5,
-          border: "1px solid #dde4df",
-          borderRadius: 1,
-          bgcolor: "background.paper",
-          "& a": { fontWeight: 700, textDecoration: "underline", py: 1.5 },
+          mb: 1.5,
+          "& a": { fontWeight: 700, textDecoration: "underline", py: 1 },
         }}
       >
-        <span>Resultados ({total})</span>
+        <Typography component="span" sx={{ fontWeight: 700, mr: "auto" }} aria-live="polite">
+          Resultados ({total})
+        </Typography>
         {pages > 1 && (
           <>
             {page > 1 && <Link href={href(page - 1)}>Anterior</Link>}
@@ -65,8 +74,14 @@ export default async function ManagedUsersPage({
         )}
       </Box>
       <UsersTable
-        key={JSON.stringify([query, page, users.map((user) => user.id)])}
-        initial={users.map((user) => ({ ...user, createdAt: user.createdAt.toISOString() }))}
+        key={JSON.stringify([filters, page])}
+        cities={cities}
+        initial={users.map((user) => ({
+          ...user,
+          lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
+          createdAt: user.createdAt.toISOString(),
+          updatedAt: user.updatedAt.toISOString(),
+        }))}
       />
     </PageContainer>
   );

@@ -5,16 +5,18 @@ import type { ContentAction } from "@/lib/permissions";
 import { confirmAction, confirmDestructive, notifyAction } from "@/components/ui/confirm-action";
 import { Button } from "@/components/ui/button";
 import { Box } from "@mui/material";
-type Row = { id: string; name: string; status: string };
+type Row = { id: string; name: string; status: string; version: string; withdrawn: boolean };
 export function ContentTableActions({
   row,
   kind,
   actions,
+  editQuery,
   onChanged,
 }: {
   row: Row;
   kind: "events" | "places";
   actions: ContentAction[];
+  editQuery?: string;
   onChanged?: () => void;
 }) {
   const router = useRouter();
@@ -23,7 +25,7 @@ export function ContentTableActions({
   async function request(method: "PATCH" | "DELETE", body?: object) {
     const response = await fetch(`/api/v1/${kind}/${row.id}`, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "If-Match": JSON.stringify(row.version), "Content-Type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const result = await response.json().catch(() => null);
@@ -47,19 +49,17 @@ export function ContentTableActions({
       );
     }
   }
-  async function changeStatus(status: "PUBLISHED" | "REJECTED" | "ARCHIVED" | "PENDING_REVIEW") {
-    const label =
-      status === "PUBLISHED"
-        ? "publicar"
-        : status === "REJECTED"
-          ? "rechazar"
-          : status === "PENDING_REVIEW"
-            ? "enviar a revisión"
-            : "archivar";
+  async function changeStatus(status: "ARCHIVED" | "PUBLISHED") {
+    const withdraw = status === "ARCHIVED" && actions.includes("WITHDRAW");
+    const label = status === "PUBLISHED" ? "publicar" : withdraw ? "retirar" : "archivar";
     if (
       !(await confirmAction(
         `¿${label[0].toUpperCase()}${label.slice(1)} “${row.name}”?`,
-        "La tarjeta se actualizará inmediatamente.",
+        withdraw
+          ? "El autor no podrá volver a publicar este contenido."
+          : status === "ARCHIVED"
+            ? "Dejará de aparecer en el catálogo."
+            : "Será visible en el catálogo.",
         `Sí, ${label}`,
       ))
     )
@@ -67,13 +67,7 @@ export function ContentTableActions({
     try {
       await request("PATCH", { status });
       await notifyAction(
-        status === "PUBLISHED"
-          ? "Publicado"
-          : status === "REJECTED"
-            ? "Rechazado"
-            : status === "PENDING_REVIEW"
-              ? "Enviado a revisión"
-              : "Archivado",
+        status === "PUBLISHED" ? "Publicado" : withdraw ? "Retirado" : "Archivado",
         "success",
       );
       refresh();
@@ -97,7 +91,9 @@ export function ContentTableActions({
       {actions.includes("EDIT") && (
         <Button
           component={Link}
-          href={`/dashboard/gestion/${editPath}/${row.id}/editar`}
+          href={
+            `/dashboard/gestion/${editPath}/${row.id}/editar` + (editQuery ? "?" + editQuery : "")
+          }
           variant="ghost"
         >
           Editar
@@ -106,16 +102,6 @@ export function ContentTableActions({
       {actions.includes("DELETE") && (
         <Button variant="ghost" type="button" onClick={() => void remove()}>
           Eliminar
-        </Button>
-      )}
-      {actions.includes("APPROVE") && (
-        <Button variant="ghost" type="button" onClick={() => void changeStatus("PUBLISHED")}>
-          Aprobar
-        </Button>
-      )}
-      {actions.includes("REJECT") && (
-        <Button variant="ghost" type="button" onClick={() => void changeStatus("REJECTED")}>
-          Rechazar
         </Button>
       )}
       {actions.includes("PUBLISH") && (
@@ -128,10 +114,15 @@ export function ContentTableActions({
           Archivar
         </Button>
       )}
-      {actions.includes("SUBMIT_REVIEW") && (
-        <Button variant="ghost" type="button" onClick={() => void changeStatus("PENDING_REVIEW")}>
-          Enviar a revisión
+      {actions.includes("WITHDRAW") && (
+        <Button variant="destructive" type="button" onClick={() => void changeStatus("ARCHIVED")}>
+          Retirar
         </Button>
+      )}
+      {row.withdrawn && (
+        <Box component="span" sx={{ fontWeight: 600, color: "error.main" }}>
+          Retirado por administración
+        </Box>
       )}
     </Box>
   );

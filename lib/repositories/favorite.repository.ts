@@ -1,6 +1,51 @@
 import { prisma } from "@/lib/db/prisma";
 import { ContentStatus } from "@/generated/prisma/client";
 
+const eventFavoriteInclude = {
+  event: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      summary: true,
+      price: true,
+      status: true,
+      coverMedia: { select: { id: true, url: true, alt: true } },
+      categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
+      occurrences: {
+        orderBy: { startsAt: "asc" as const },
+        select: { id: true, startsAt: true, endsAt: true, timezone: true },
+      },
+      place: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          status: true,
+          address: true,
+          city: { select: { name: true, slug: true } },
+        },
+      },
+    },
+  },
+} as const;
+
+const placeFavoriteInclude = {
+  place: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      summary: true,
+      address: true,
+      status: true,
+      coverMedia: { select: { id: true, url: true, alt: true } },
+      categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
+      city: { select: { name: true, slug: true } },
+    },
+  },
+} as const;
+
 export const favoriteRepository = {
   async has(userId: string, type: "event" | "place", targetId: string) {
     return Boolean(
@@ -15,16 +60,32 @@ export const favoriteRepository = {
           }),
     );
   },
+  async listIds(userId: string) {
+    const [events, places] = await Promise.all([
+      prisma.eventFavorite.findMany({
+        where: { userId, event: { status: ContentStatus.PUBLISHED } },
+        select: { eventId: true },
+      }),
+      prisma.placeFavorite.findMany({
+        where: { userId, place: { status: ContentStatus.PUBLISHED } },
+        select: { placeId: true },
+      }),
+    ]);
+    return {
+      eventIds: new Set(events.map((row) => row.eventId)),
+      placeIds: new Set(places.map((row) => row.placeId)),
+    };
+  },
   list: (userId: string) =>
     Promise.all([
       prisma.eventFavorite.findMany({
         where: { userId, event: { status: ContentStatus.PUBLISHED } },
-        include: { event: true },
+        include: eventFavoriteInclude,
         orderBy: { createdAt: "desc" },
       }),
       prisma.placeFavorite.findMany({
         where: { userId, place: { status: ContentStatus.PUBLISHED } },
-        include: { place: true },
+        include: placeFavoriteInclude,
         orderBy: { createdAt: "desc" },
       }),
     ]),

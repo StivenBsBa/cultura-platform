@@ -29,7 +29,7 @@ describe("validations", () => {
     expect(placeQuerySchema.safeParse({ lat: 100, lng: 0 }).success).toBe(false));
   it("rechaza filtros de estado en listados públicos", () => {
     expect(eventQuerySchema.safeParse({ status: "DRAFT" }).success).toBe(false);
-    expect(placeQuerySchema.safeParse({ status: "PENDING_REVIEW" }).success).toBe(false);
+    expect(placeQuerySchema.safeParse({ status: "ARCHIVED" }).success).toBe(false);
   });
   it("normal validation rejects short passwords", () =>
     expect(

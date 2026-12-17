@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "maplibre-gl/dist/maplibre-gl.css";
+import "./globals.css";
 import { currentActor } from "@/lib/auth/session";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -11,6 +11,14 @@ export const metadata: Metadata = {
   description: "Eventos, lugares y experiencias culturales.",
   metadataBase: new URL(process.env.AUTH_URL ?? "http://localhost:3000"),
   icons: { icon: "/icon.svg" },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "Cultura Platform",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const actor = await currentActor();
@@ -27,7 +35,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <div id="contenido" tabIndex={-1}>
                 {children}
               </div>
-              <SiteFooter signedIn={Boolean(actor)} role={actor?.role} />
+              <SiteFooter signedIn={Boolean(actor)} />
             </AuthSessionProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>

@@ -6,12 +6,13 @@ import {
   Button as MuiButton,
   ButtonBase,
   CircularProgress,
+  IconButton,
   InputAdornment,
   OutlinedInput,
   Paper,
   Typography,
 } from "@mui/material";
-import { LocateFixed, Search } from "lucide-react";
+import { LocateFixed, Search, X } from "lucide-react";
 
 export type LocationResult = {
   type: "CITY" | "PLACE" | "ADDRESS" | "POI";
@@ -174,6 +175,21 @@ export function LocationAutocomplete({
               status === "loading" ? (
                 <InputAdornment position="end">
                   <CircularProgress size={18} aria-label="Buscando ubicación" />
+                </InputAdornment>
+              ) : query ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    type="button"
+                    size="small"
+                    aria-label="Limpiar ubicación"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setQuery("");
+                      closeResults();
+                    }}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </IconButton>
                 </InputAdornment>
               ) : undefined
             }

@@ -5,7 +5,7 @@ import "sweetalert2/dist/sweetalert2.min.css";
 
 export async function confirmDestructive(title: string, text: string) {
   const result = await Swal.fire({
-    title,
+    titleText: title,
     text,
     icon: "warning",
     showCancelButton: true,
@@ -19,7 +19,7 @@ export async function confirmDestructive(title: string, text: string) {
 
 export async function confirmAction(title: string, text: string, confirmButtonText: string) {
   const result = await Swal.fire({
-    title,
+    titleText: title,
     text,
     icon: "question",
     showCancelButton: true,
@@ -32,7 +32,7 @@ export async function confirmAction(title: string, text: string, confirmButtonTe
 
 export async function notifyAction(title: string, icon: "success" | "error", text?: string) {
   await Swal.fire({
-    title,
+    titleText: title,
     text,
     icon,
     ...(icon === "success" ? { timer: 1300, showConfirmButton: false } : {}),

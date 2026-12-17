@@ -1,10 +1,13 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { requirePostgresUrlForRole } from "./connection-url";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
-const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) throw new Error("DATABASE_URL must be defined on the server");
+const connectionString = requirePostgresUrlForRole(
+  process.env.DATABASE_URL,
+  "DATABASE_URL",
+  "cultura_runtime",
+);
 
 export const prisma =
   globalForPrisma.prisma ?? new PrismaClient({ adapter: new PrismaPg({ connectionString }) });

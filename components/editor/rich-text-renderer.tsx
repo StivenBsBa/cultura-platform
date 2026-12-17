@@ -1,14 +1,20 @@
 import type { JSONContent } from "@tiptap/core";
 import type { ReactNode } from "react";
-import { isMediaId, mediaObjectUrl } from "@/lib/content/rich-text-media";
+import {
+  isMediaId,
+  safeLink,
+  richTextForEditor,
+  mediaObjectUrl,
+  validAlignments,
+  validSizes,
+} from "@/lib/content/rich-text-media";
 
-const validAlignments = new Set(["left", "center", "right"]);
-const validSizes = new Set(["small", "medium", "large", "full"]);
 export function RichTextRenderer({ content }: { content?: JSONContent | null }) {
   if (!content?.content) return null;
+  const normalized = richTextForEditor(content) as JSONContent;
   return (
     <div className="rich-content">
-      {content.content.map((node, index) => (
+      {normalized.content?.map((node, index) => (
         <NodeView key={index} node={node} />
       ))}
     </div>
@@ -49,7 +55,7 @@ function MarkedText({ node }: { node: JSONContent }) {
       const href = safeLink(mark.attrs?.href);
       if (href)
         output = (
-          <a href={href} target="_blank" rel="noreferrer">
+          <a href={href} target="_blank" rel="noopener noreferrer">
             {output}
           </a>
         );
@@ -75,14 +81,4 @@ function MediaFigure({ node }: { node: JSONContent }) {
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
-}
-
-function safeLink(value: unknown) {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value, "https://cultura.local");
-    return ["http:", "https:", "mailto:"].includes(url.protocol) ? value : null;
-  } catch {
-    return null;
-  }
 }

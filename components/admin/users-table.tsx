@@ -1,115 +1,138 @@
 "use client";
-import { useState } from "react";
-import { UserProfileModal } from "@/components/profile/user-profile-modal";
-import { EntityCard } from "@/components/ui/entity-card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar, Box, Chip, Paper, Typography } from "@mui/material";
-type User = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  createdAt: string | Date;
-  image?: string | null;
-};
-export function UsersTable({ initial }: { initial: User[] }) {
-  const [users, setUsers] = useState(initial);
-  const [selected, setSelected] = useState<User | null>(null);
+import { Alert, Avatar, Box, ButtonBase, Chip, Paper, Typography } from "@mui/material";
+import { ChevronRight } from "lucide-react";
+import { formatRoleLabel } from "@/lib/utils/user-role";
+import { UserProfileModal, type Account } from "@/components/profile/user-profile-modal";
+import { EmptyState } from "@/components/ui/empty-state";
+export function UsersTable({
+  initial,
+  cities = [],
+}: {
+  initial: Account[];
+  cities?: Array<{ id: string; name: string }>;
+}) {
+  const [selected, setSelected] = useState<Account | null>(null);
+  const [message, setMessage] = useState("");
+  const [refreshing, start] = useTransition();
   const router = useRouter();
   return (
-    <Paper component="section" sx={{ p: 2.5, borderRadius: 1.5, boxShadow: 1 }}>
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2,minmax(0,1fr))",
-            lg: "repeat(3,minmax(220px,1fr))",
-            xl: "repeat(4,minmax(220px,1fr))",
-          },
-          gap: 2,
-        }}
-      >
-        {users.map((user) => (
-          <EntityCard
-            key={user.id}
-            role="button"
-            tabIndex={0}
-            onClick={() => setSelected(user)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setSelected(user);
-              }
-            }}
-          >
-            <Avatar
-              src={user.image ?? undefined}
-              alt=""
-              sx={{ width: 40, height: 40, bgcolor: "secondary.main" }}
-            >
-              {user.name.slice(0, 1).toUpperCase()}
-            </Avatar>
-            <Typography component="h3" variant="h6" sx={{ overflowWrap: "anywhere" }}>
-              {user.name}
-            </Typography>
-            <Typography className="entity-card-summary" sx={{ overflowWrap: "anywhere" }}>
-              {user.email}
-            </Typography>
-            <Chip
-              size="small"
-              variant="outlined"
-              color={
-                user.role === "ADMIN"
-                  ? "error"
-                  : user.role === "MODERATOR"
-                    ? "warning"
-                    : user.role === "CREATOR"
-                      ? "secondary"
-                      : "default"
-              }
-              label={
-                {
-                  USER: "Usuario",
-                  CREATOR: "Creador",
-                  MODERATOR: "Moderador",
-                  ADMIN: "Administrador",
-                }[user.role] ?? user.role
-              }
-            />
-            <Typography className="entity-card-meta">
-              Registro:{" "}
-              {new Intl.DateTimeFormat("es-CO", {
-                dateStyle: "medium",
-                timeZone: "America/Bogota",
-              }).format(new Date(user.createdAt))}
-            </Typography>
-          </EntityCard>
-        ))}
-      </Box>
-      {users.length === 0 && (
+    <>
+      {message && (
+        <Alert severity="success" role="status" sx={{ mb: 2 }} onClose={() => setMessage("")}>
+          {message}
+        </Alert>
+      )}
+      {!initial.length ? (
         <EmptyState>No hay usuarios que coincidan con la búsqueda.</EmptyState>
+      ) : (
+        <Paper
+          component="section"
+          aria-label="Cuentas"
+          aria-busy={refreshing}
+          sx={{ border: 1, borderColor: "divider", overflow: "hidden" }}
+        >
+          {initial.map((user) => (
+            <ButtonBase
+              key={user.id}
+              disabled={refreshing}
+              onClick={() => {
+                setMessage("");
+                setSelected(user);
+              }}
+              sx={{
+                width: "100%",
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "40px minmax(0,1fr) 20px",
+                  md: "44px minmax(0,1fr) 100px 134px 20px",
+                },
+                alignItems: "center",
+                gap: { xs: 1, md: 2 },
+                textAlign: "left",
+                py: 1.75,
+                px: { xs: 1.5, md: 2.5 },
+                "& + &": { borderTop: 1, borderColor: "divider" },
+                "&:hover": { backgroundColor: "action.hover" },
+                "&:focus-visible": {
+                  outline: "3px solid",
+                  outlineColor: "primary.main",
+                  outlineOffset: -3,
+                },
+              }}
+            >
+              <Avatar
+                src={user.image ?? undefined}
+                alt=""
+                sx={{ alignSelf: "start", bgcolor: "secondary.main" }}
+              >
+                {user.name.slice(0, 1).toUpperCase()}
+              </Avatar>
+              <Box component="span" sx={{ overflowWrap: "anywhere" }}>
+                <Typography component="span" sx={{ display: "block", fontWeight: 700 }}>
+                  {user.name}
+                </Typography>
+                <Typography component="span" variant="body2" color="text.secondary">
+                  {user.email}
+                </Typography>
+                {(user.organization || user.city?.name) && (
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mt: 0.25 }}
+                  >
+                    {[user.organization, user.city?.name].filter(Boolean).join(" · ")}
+                  </Typography>
+                )}
+              </Box>
+              <Chip
+                component="span"
+                label={formatRoleLabel(user.role)}
+                variant="outlined"
+                color={user.role === "CREATOR" ? "secondary" : "default"}
+                size="small"
+                sx={{ justifySelf: "start", gridColumn: { xs: 2, md: "auto" } }}
+              />
+              <Typography
+                component="span"
+                variant="body2"
+                color="text.secondary"
+                sx={{ display: { xs: "none", md: "block" } }}
+              >
+                Registro
+                <br />
+                {new Date(user.createdAt).toLocaleDateString("es-CO", {
+                  timeZone: "America/Bogota",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                })}
+              </Typography>
+              <Box
+                component="span"
+                sx={{ gridColumn: { xs: 3, md: "auto" }, gridRow: { xs: 1, md: "auto" } }}
+              >
+                <ChevronRight aria-hidden size={19} />
+              </Box>
+            </ButtonBase>
+          ))}
+        </Paper>
       )}
       {selected && (
         <UserProfileModal
           key={selected.id}
-          open
           user={selected}
-          admin
+          cities={cities}
           onClose={() => setSelected(null)}
-          onSaved={(updated) => {
-            setUsers((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-            setSelected(updated);
-            router.refresh();
-          }}
-          onDeleted={(id) => {
-            setUsers((current) => current.filter((item) => item.id !== id));
+          onDone={(message) => {
             setSelected(null);
-            router.refresh();
+            setMessage(message);
+            start(() => router.refresh());
           }}
         />
       )}
-    </Paper>
+    </>
   );
 }

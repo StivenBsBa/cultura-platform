@@ -1,7 +1,6 @@
 export const roleLabels: Record<string, string> = {
   USER: "Usuario",
   CREATOR: "Creador",
-  MODERATOR: "Moderador",
   ADMIN: "Administrador",
 };
 

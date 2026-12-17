@@ -1,7 +1,14 @@
 import { NextRequest } from "next/server";
 import { currentActor } from "@/lib/auth/session";
+import { canCreateContent } from "@/lib/permissions";
 import { serviceError } from "@/lib/api/handler";
-import { apiData, apiError, apiList } from "@/lib/api/response";
+import {
+  apiData,
+  apiError,
+  apiList,
+  apiTooManyRequests,
+  apiValidationError,
+} from "@/lib/api/response";
 import { rateLimit } from "@/lib/cache/redis";
 import { eventService } from "@/lib/services/event.service";
 import { eventCreateSchema, eventQuerySchema } from "@/lib/validations/event.schema";
@@ -19,10 +26,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const actor = await currentActor();
   if (!actor) return apiError("Unauthorized", 401);
+  if (!canCreateContent(actor)) return apiError("Forbidden", 403);
   const rate = await rateLimit(`event-create:${actor.id}`, 20, 3600);
-  if (!rate.allowed) return apiError("Too many requests", 429);
+  if (!rate.allowed) return apiTooManyRequests("Too many requests", rate.retryAfter);
   const parsed = eventCreateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return apiError("Invalid event data", 422);
+  if (!parsed.success)
+    return apiValidationError("Revisa los campos del evento.", parsed.error.issues);
   try {
     return apiData(await eventService.create(actor, parsed.data), 201);
   } catch (error) {

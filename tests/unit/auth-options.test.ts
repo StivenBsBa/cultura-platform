@@ -4,12 +4,16 @@ const mocks = vi.hoisted(() => ({
   findAuthByEmail: vi.fn(),
   findSessionById: vi.fn(),
   verifyPassword: vi.fn(),
+  hashPassword: vi.fn(),
+  rateLimit: vi.fn().mockResolvedValue({ allowed: true }),
 }));
 
 vi.mock("@/lib/repositories/user.repository", () => ({
   userRepository: mocks,
 }));
-vi.mock("@/lib/auth/password", () => ({ verifyPassword: mocks.verifyPassword }));
+vi.mock("@/lib/auth/password", () => mocks);
+vi.mock("@/lib/cache/redis", () => mocks);
+import { internalCallbackUrl } from "@/lib/auth/callback-url";
 
 import { authOptions } from "@/lib/auth/options";
 
@@ -87,5 +91,47 @@ describe("Revocación de sesiones", () => {
       mustChangePassword: false,
     });
     await expect(refresh(token)).rejects.toThrow("Session revoked");
+  });
+});
+
+describe("Defensas de acceso", () => {
+  beforeEach(() => vi.clearAllMocks());
+  const data = { email: "ana@example.com", password: "test-password" };
+  it("no consulta usuarios si se agotó la cuota por cuenta", async () => {
+    mocks.rateLimit
+      .mockResolvedValueOnce({ allowed: true })
+      .mockResolvedValueOnce({ allowed: false });
+    expect(await provider.options.authorize(data)).toBeNull();
+    expect(mocks.findAuthByEmail).not.toHaveBeenCalled();
+    expect(mocks.rateLimit).toHaveBeenCalledWith(
+      expect.stringMatching(/^login:account:[a-f0-9]{64}$/),
+      20,
+      60,
+    );
+  });
+  it("consume el presupuesto de red antes de consultar una cuenta", async () => {
+    mocks.rateLimit.mockResolvedValueOnce({ allowed: false });
+    expect(await provider.options.authorize(data)).toBeNull();
+    expect(mocks.rateLimit).toHaveBeenCalledTimes(1);
+    expect(mocks.findAuthByEmail).not.toHaveBeenCalled();
+  });
+  it("hace trabajo Argon2 también sin una cuenta registrada", async () => {
+    mocks.findAuthByEmail.mockResolvedValueOnce(null);
+    expect(await provider.options.authorize(data)).toBeNull();
+    expect(mocks.hashPassword).toHaveBeenCalledTimes(1);
+  });
+  it("no inicia Argon2 ante tipos o longitudes inválidas", async () => {
+    expect(await provider.options.authorize({ ...data, password: "a".repeat(129) })).toBeNull();
+    expect(await provider.options.authorize({ ...data, email: 42 as never })).toBeNull();
+    expect(mocks.findAuthByEmail).not.toHaveBeenCalled();
+  });
+  it("conserva destinos internos y rechaza cambios de origen", async () => {
+    const baseUrl = "https://app.example";
+    const redirect = authOptions.callbacks!.redirect!;
+    expect(await redirect({ url: "/dashboard?q=a", baseUrl })).toBe(baseUrl + "/dashboard?q=a");
+    for (const url of ["//other.example", "/a/..//other.example", "https://other.example"]) {
+      expect(await redirect({ url, baseUrl })).toBe(baseUrl);
+      expect(internalCallbackUrl(url)).toBe("/dashboard");
+    }
   });
 });

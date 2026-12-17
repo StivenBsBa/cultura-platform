@@ -10,5 +10,8 @@ export function internalCallbackUrl(value: string | null) {
     return defaultCallbackUrl;
   }
 
+  // Dot segments can normalize an apparently internal path to a network-path reference.
+  const target = new URL(value, "https://callback.invalid");
+  if (target.pathname.startsWith("//")) return defaultCallbackUrl;
   return value;
 }

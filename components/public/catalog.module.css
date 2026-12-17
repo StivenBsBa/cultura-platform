@@ -4,12 +4,17 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .card {
+  position: relative;
   background: white;
   border: 1px solid #d9e1dc;
   border-radius: 20px;
   overflow-wrap: anywhere;
   display: flex;
   min-width: 0;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 .card a {
   border-radius: inherit;
@@ -21,10 +26,17 @@
 .card:hover {
   border-color: #468471;
   box-shadow: 0 6px 20px #153c3210;
+  transform: translateY(-2px);
 }
 .card:hover :is(h2, h3) {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.favoriteAction {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
 }
 .cover {
   aspect-ratio: 2;
@@ -48,7 +60,7 @@
   background: #fffaf1;
   color: #153c32;
   border-radius: 24px;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 76px);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -63,6 +75,7 @@
 .bottom {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   color: #27644f;
   font-size: 0.89rem;
@@ -74,6 +87,32 @@
 }
 .meta time::first-letter {
   text-transform: uppercase;
+}
+.distance {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e9f1eb;
+  color: #153c32;
+}
+.stateLive,
+.stateFinished {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.stateLive {
+  background: #dff3e8;
+  color: #153c32;
+}
+.stateFinished {
+  background: #efeae0;
+  color: #5c6c65;
 }
 .body :is(h2, h3) {
   margin: 12px 0;
@@ -103,6 +142,7 @@
 }
 .bottom strong {
   color: #93401b;
+  font-variant-numeric: tabular-nums;
 }
 .bottom svg {
   color: #22644d;
@@ -117,6 +157,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}
 
 .detail {
   display: grid;
@@ -129,11 +177,15 @@
 .detail .cover {
   border-radius: 20px;
 }
+.detail .cover span {
+  max-width: calc(100% - 32px);
+}
 .detail h1 {
   font:
     bold clamp(2rem, 4vw, 3.7rem)/1.08 Georgia,
     serif;
   letter-spacing: -0.035em;
+  text-wrap: balance;
   margin: 12px 0 18px;
 }
 .detail p {

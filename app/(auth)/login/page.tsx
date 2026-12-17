@@ -1,15 +1,25 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/forms/login-form";
 import { currentActor } from "@/lib/auth/session";
-import { PageContainer } from "@/components/ui/page-container";
-export default async function LoginPage() {
+import { AuthPageLayout } from "@/components/auth/auth-page-layout";
+
+export const metadata: Metadata = {
+  title: "Iniciar sesión",
+  description: "Accede a tu cuenta en Cultura Platform.",
+  robots: { index: false, follow: false },
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}) {
   if (await currentActor()) redirect("/dashboard");
+  const { callbackUrl } = await searchParams;
   return (
-    <PageContainer
-      component="main"
-      sx={{ minHeight: "70vh", display: "grid", placeItems: "center" }}
-    >
+    <AuthPageLayout active="login" callbackUrl={callbackUrl}>
       <LoginForm />
-    </PageContainer>
+    </AuthPageLayout>
   );
 }

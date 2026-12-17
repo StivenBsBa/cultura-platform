@@ -2,7 +2,6 @@ import { locationRepository } from "@/lib/repositories/location.repository";
 import { requireContentManager } from "@/lib/auth/guards";
 import { categoryService } from "@/lib/services/category.service";
 import { ContentForm } from "@/components/admin/content-form";
-import { Role } from "@/generated/prisma/client";
 import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 
@@ -14,7 +13,7 @@ export default async function NewManagedPlacePage() {
   ]);
 
   return (
-    <PageContainer component="main" sx={{ maxWidth: 860 }}>
+    <PageContainer component="main" sx={{ maxWidth: 1160 }}>
       <Typography
         component="h1"
         variant="h3"
@@ -35,8 +34,6 @@ export default async function NewManagedPlacePage() {
         kind="place"
         cities={cities.map((city) => ({ id: city.id, name: city.name + ", " + city.region.name }))}
         panelPath="/dashboard/gestion/lugares"
-        canPublishDirect={actor.role === Role.ADMIN}
-        canDraft={actor.role !== Role.MODERATOR}
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
       />
     </PageContainer>

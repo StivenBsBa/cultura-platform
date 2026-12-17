@@ -6,6 +6,7 @@ import { searchVariants } from "@/lib/utils/search";
 function searchByNameOrSlug(query: string) {
   const slug = slugify(query);
   return [
+    { name: { equals: query.trim().normalize("NFC"), mode: "insensitive" as const } },
     ...searchVariants(query).map((term) => ({
       name: { contains: term, mode: "insensitive" as const },
     })),
@@ -14,6 +15,12 @@ function searchByNameOrSlug(query: string) {
 }
 
 export const locationRepository = {
+  publishedPlaceCities: () =>
+    prisma.city.findMany({
+      where: { places: { some: { status: ContentStatus.PUBLISHED } } },
+      select: { id: true, name: true, region: { select: { name: true } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
   cityOptions: () =>
     prisma.city.findMany({
       select: { id: true, name: true, region: { select: { name: true } } },

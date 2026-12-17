@@ -33,8 +33,9 @@ const theme = createTheme({
         a: { color: "inherit", textDecoration: "none" },
         "button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible":
           {
-            outline: "3px solid #f0a66f",
+            outline: "3px solid #ac421d",
             outlineOffset: 2,
+            boxShadow: "0 0 0 2px #fff",
           },
       },
     },

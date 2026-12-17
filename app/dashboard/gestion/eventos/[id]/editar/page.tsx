@@ -1,31 +1,35 @@
+import { eventParams, type EventParams } from "@/components/events/event-list";
 import { redirect } from "next/navigation";
 import { requireContentManager } from "@/lib/auth/guards";
-import { canEditEvent } from "@/lib/permissions";
+import { canManageContent } from "@/lib/permissions";
 import { eventService } from "@/lib/services/event.service";
-import { placeRepository } from "@/lib/repositories/place.repository";
+
 import { categoryService } from "@/lib/services/category.service";
 import { ContentForm } from "@/components/admin/content-form";
-import { Role } from "@/generated/prisma/client";
 import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
 
-export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditEventPage({
+  params,
+  searchParams,
+}: {
+  searchParams: Promise<EventParams>;
+  params: Promise<{ id: string }>;
+}) {
   const actor = await requireContentManager();
   const { id } = await params;
   const event = await eventService.findById(id);
-  if (!event || !canEditEvent(actor, event.authorId, event.author.role)) redirect("/dashboard");
+  if (!event || !canManageContent(actor, event.authorId)) redirect("/dashboard");
 
-  const [places, categories] = await Promise.all([
-    placeRepository.findMany({ status: "PUBLISHED" }, 0, 200),
-    categoryService.list("EVENT"),
-  ]);
+  const categories = await categoryService.list("EVENT");
+  const search = new URLSearchParams(eventParams(await searchParams, true)).toString();
   const content =
     event.content && typeof event.content === "object" && !Array.isArray(event.content)
       ? (event.content as object)
       : null;
 
   return (
-    <PageContainer component="main" sx={{ maxWidth: 860 }}>
+    <PageContainer component="main" sx={{ maxWidth: 1160 }}>
       <Typography
         component="h1"
         variant="h3"
@@ -40,12 +44,11 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       </Typography>
       <ContentForm
         actorId={actor.id}
+        withdrawn={event.withdrawnByAdmin && actor.role !== "ADMIN"}
+        foreign={actor.id !== event.authorId}
         version={event.updatedAt.toISOString()}
         kind="event"
-        panelPath="/dashboard/gestion/eventos"
-        canPublishDirect={actor.role === Role.ADMIN}
-        canDraft={actor.role !== Role.MODERATOR}
-        places={places.map((place) => ({ id: place.id, name: place.name }))}
+        panelPath={"/dashboard/gestion/eventos" + (search ? "?" + search : "")}
         categories={categories.map((category) => ({ id: category.id, name: category.name }))}
         initial={{
           id: event.id,
@@ -59,6 +62,9 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           status: event.status,
           price: event.price.toString(),
           capacity: event.capacity,
+          modality: event.modality,
+          registrationUrl: event.registrationUrl,
+          audience: event.audience,
           placeId: event.placeId,
           occurrences: event.occurrences.map((occurrence) => ({
             id: occurrence.id,

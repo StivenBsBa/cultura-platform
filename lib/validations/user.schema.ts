@@ -1,8 +1,22 @@
 import { z } from "zod";
+import { paginationSchema } from "./common";
 import { Role } from "@/generated/prisma/client";
 const mediaUrlSchema = z.union([
-  z.string().url(),
-  z.string().regex(/^\/api\/v1\/uploads\/object\?key=/),
+  z
+    .string()
+    .max(512)
+    .url()
+    .refine((value) => {
+      try {
+        return ["http:", "https:"].includes(new URL(value).protocol);
+      } catch {
+        return false;
+      }
+    }, "URL de imagen inválida."),
+  z
+    .string()
+    .max(512)
+    .regex(/^\/api\/v1\/uploads\/object\?key=/),
 ]);
 
 export const registerSchema = z
@@ -17,15 +31,71 @@ export const registerSchema = z
     password: z.string().min(8).max(128),
   })
   .strict();
+const optionalText = (max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
+const optionalPhoneSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .regex(/^[+0-9()\s-]{7,30}$/, "Ingresa un número de teléfono válido.")
+    .nullable()
+    .optional(),
+);
+
+const optionalWebsiteSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .max(255)
+    .url("Ingresa una URL válida (ej. https://sitio.org).")
+    .refine((value) => {
+      try {
+        return ["http:", "https:"].includes(new URL(value).protocol);
+      } catch {
+        return false;
+      }
+    }, "El sitio web debe iniciar con http:// o https://.")
+    .nullable()
+    .optional(),
+);
+
+const optionalCityIdSchema = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z.string().cuid().nullable().optional(),
+);
+
 export const profileUpdateSchema = z
   .object({
     name: z.string().trim().min(2).max(100).optional(),
     image: mediaUrlSchema.nullable().optional(),
+    bio: optionalText(300),
+    organization: optionalText(120),
+    phone: optionalPhoneSchema,
+    website: optionalWebsiteSchema,
+    cityId: optionalCityIdSchema,
   })
   .strict()
-  .refine((value) => value.name !== undefined || value.image !== undefined, {
-    message: "Debes enviar al menos un campo para actualizar.",
-  });
+  .refine(
+    (value) =>
+      [
+        value.name,
+        value.image,
+        value.bio,
+        value.organization,
+        value.phone,
+        value.website,
+        value.cityId,
+      ].some((field) => field !== undefined),
+    {
+      message: "Debes enviar al menos un campo para actualizar.",
+    },
+  );
 export const adminUserUpdateSchema = z
   .object({
     userId: z.string().cuid(),
@@ -38,9 +108,33 @@ export const adminUserUpdateSchema = z
       .transform((value) => value.toLowerCase())
       .optional(),
     image: mediaUrlSchema.nullable().optional(),
-    role: z.enum([Role.USER, Role.CREATOR, Role.MODERATOR]).optional(),
+    bio: optionalText(300),
+    organization: optionalText(120),
+    phone: optionalPhoneSchema,
+    website: optionalWebsiteSchema,
+    cityId: optionalCityIdSchema,
+    confirmDemotion: z.literal(true).optional(),
+    role: z.enum([Role.USER, Role.CREATOR]).optional(),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      ["name", "role", "email", "image", "bio", "organization", "phone", "website", "cityId"].some(
+        (key) => key in data,
+      ),
+    "Indica al menos un cambio.",
+  );
+
+export const adminUsersQuerySchema = paginationSchema
+  .extend({
+    page: z.coerce.number().int().positive().max(21474836).default(1),
+    search: z.string().trim().max(254).optional(),
+    role: z.enum([Role.USER, Role.CREATOR]).optional(),
+    sort: z.enum(["newest", "oldest", "name"]).default("newest"),
   })
   .strict();
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export type AdminUserUpdate = z.infer<typeof adminUserUpdateSchema>;
 
 export const adminPasswordResetSchema = z
   .object({ userId: z.string().cuid(), temporaryPassword: z.string().min(8).max(128) })

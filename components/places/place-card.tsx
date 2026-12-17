@@ -7,6 +7,7 @@ import { NextLinkAdapter } from "@/components/ui/next-link-adapter";
 export function PlaceCard({
   place,
   actions,
+  heading = "h3",
 }: {
   place: {
     name: string;
@@ -20,6 +21,7 @@ export function PlaceCard({
     categories?: Array<{ category: { name: string } }>;
   };
   actions?: ReactNode;
+  heading?: "h2" | "h3";
 }) {
   return (
     <Paper
@@ -29,6 +31,7 @@ export function PlaceCard({
         overflowWrap: "anywhere",
         minWidth: 0,
         height: "100%",
+        maxWidth: 480,
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -49,47 +52,24 @@ export function PlaceCard({
           sx={{ width: "100%", height: 148, objectFit: "cover" }}
         />
       )}
-      {!place.coverMedia?.url && (
-        <Box
-          sx={{
-            minHeight: 104,
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-            px: 2.5,
-            bgcolor: "#edf4ef",
-            color: "secondary.main",
-          }}
-        >
-          <Box
-            sx={{
-              display: "grid",
-              placeItems: "center",
-              width: 42,
-              height: 42,
-              borderRadius: 1.5,
-              bgcolor: "#dcebe2",
-            }}
-          >
-            <MapPin size={22} aria-hidden="true" />
-          </Box>
-          <Typography variant="overline" sx={{ fontWeight: 700 }}>
-            {place.city.name}
-          </Typography>
-        </Box>
-      )}
       <Box
         sx={{ flex: 1, minWidth: 0, p: 2.25, display: "flex", flexDirection: "column", gap: 1.25 }}
       >
         <Box
-          sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 1,
+          }}
         >
           <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.4 }}>
             {place.city.name}
           </Typography>
           {place.status && <ContentStatusChip status={place.status} />}
         </Box>
-        <Typography component="h3" variant="h6" sx={{ m: 0, lineHeight: 1.25 }}>
+        <Typography component={heading} variant="h6" sx={{ m: 0, lineHeight: 1.25 }}>
           {place.name}
         </Typography>
         {place.summary && (

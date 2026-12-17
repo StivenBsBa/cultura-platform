@@ -1,343 +1,541 @@
 "use client";
-import { useState } from "react";
-import { Pencil, Trash2, UserRound, KeyRound } from "lucide-react";
-import Swal from "sweetalert2";
-import "sweetalert2/dist/sweetalert2.min.css";
-import { z } from "zod";
-import { ImageUploader } from "@/components/admin/image-uploader";
-import { Modal } from "@/components/ui/modal";
-import { Input, Select } from "@/components/ui/form-field";
+import { useState, type FormEvent } from "react";
+import { Alert, Avatar, Box, Chip, Typography } from "@mui/material";
 import { Button } from "@/components/ui/button";
-import { Alert, Avatar, Box, Chip, FormHelperText, MenuItem } from "@mui/material";
+import { FormField, Input, Select, Textarea } from "@/components/ui/form-field";
+import { Modal } from "@/components/ui/modal";
 import { ActionGroup } from "@/components/ui/entity-card";
-type UserRecord = {
+import { formatRoleLabel } from "@/lib/utils/user-role";
+
+export type Account = {
   id: string;
   name: string;
   email: string;
   role: string;
-  createdAt: string | Date;
-  image?: string | null;
+  image: string | null;
+  bio?: string | null;
+  organization?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  cityId?: string | null;
+  city?: { id: string; name: string } | null;
+  lastLoginAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count: {
+    events: number;
+    places: number;
+    mediaAssets: number;
+    eventFavorites: number;
+    placeFavorites: number;
+  };
 };
-const roles = ["USER", "CREATOR", "MODERATOR"] as const;
-const imageSchema = z
-  .union([z.string().url(), z.string().regex(/^\/api\/v1\/uploads\/object\?key=/), z.literal("")])
-  .nullable()
-  .optional();
-const nameSchema = z
-  .string()
-  .trim()
-  .min(2, "El nombre debe tener al menos 2 caracteres.")
-  .max(100, "El nombre no puede superar 100 caracteres.");
-const selfEditorSchema = z.object({ name: nameSchema, image: imageSchema });
-const adminEditorSchema = z.object({
-  name: nameSchema,
-  email: z.string().trim().email("El correo no es válido.").max(254),
-  role: z.enum(roles),
-  image: imageSchema,
-});
-type FieldName = "name" | "email" | "role" | "image";
-type FieldErrors = Partial<Record<FieldName, string>>;
+
+type Mode = "detail" | "edit" | "role" | "password" | "delete";
+
+const titles = {
+  detail: "Datos de la cuenta",
+  edit: "Editar cuenta",
+  role: "Confirmar cambio de rol",
+  password: "Restablecer contraseña",
+  delete: "Eliminar cuenta",
+};
+
+function makeInitialDraft(user: Account) {
+  return {
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    image: user.image,
+    organization: user.organization ?? "",
+    cityId: user.cityId ?? "",
+    phone: user.phone ?? "",
+    website: user.website ?? "",
+    bio: user.bio ?? "",
+  };
+}
+
+function EmptyValue() {
+  return (
+    <Typography
+      component="span"
+      variant="body2"
+      sx={{ color: "text.secondary", fontStyle: "italic" }}
+    >
+      Sin información
+    </Typography>
+  );
+}
+
 export function UserProfileModal({
-  open,
   user,
-  self = false,
-  admin = false,
+  cities = [],
   onClose,
-  onSaved,
-  onDeleted,
+  onDone,
 }: {
-  open: boolean;
-  user: UserRecord;
-  self?: boolean;
-  admin?: boolean;
+  user: Account;
+  cities?: Array<{ id: string; name: string }>;
   onClose: () => void;
-  onSaved: (user: UserRecord) => void;
-  onDeleted?: (id: string) => void;
+  onDone: (message: string) => void;
 }) {
-  const [editing, setEditing] = useState(self);
-  const [draft, setDraft] = useState(user);
-  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<Mode>("detail");
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  if (!open) return null;
-  const canEdit = self || admin;
-  const canDelete = admin && !self;
-  function cancel() {
-    if (self) return onClose();
-    setDraft(user);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(() => makeInitialDraft(user));
+  const { events, places, mediaAssets, eventFavorites, placeFavorites } = user._count;
+  const dependencies = !!(events || places || mediaAssets || user.image);
+  const favorites = eventFavorites + placeFavorites;
+  const summary = `${events} eventos · ${places} lugares · ${mediaAssets} imágenes · ${favorites} favoritos`;
+
+  const changes: Record<string, string | null> = {};
+  if (draft.name.trim() !== user.name) changes.name = draft.name;
+  if (draft.email.trim().toLowerCase() !== user.email.toLowerCase()) changes.email = draft.email;
+  if (draft.role !== user.role) changes.role = draft.role;
+  if (draft.image !== user.image) changes.image = draft.image;
+  if (draft.organization.trim() !== (user.organization ?? ""))
+    changes.organization = draft.organization.trim() || null;
+  if (draft.cityId !== (user.cityId ?? "")) changes.cityId = draft.cityId || null;
+  if (draft.phone.trim() !== (user.phone ?? "")) changes.phone = draft.phone.trim() || null;
+  if (draft.website.trim() !== (user.website ?? "")) changes.website = draft.website.trim() || null;
+  if (draft.bio.trim() !== (user.bio ?? "")) changes.bio = draft.bio.trim() || null;
+
+  function go(next: Mode) {
     setError("");
-    setFieldErrors({});
-    setEditing(false);
+    setMode(next);
   }
-  async function save() {
-    const parsed = (self ? selfEditorSchema : adminEditorSchema).safeParse(draft);
-    if (!parsed.success) {
-      const next: FieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const field = issue.path[0];
-        if (field === "name" || field === "email" || field === "role" || field === "image")
-          next[field] ??= issue.message;
-      }
-      setFieldErrors(next);
-      setError("Revisa los campos indicados.");
-      return;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || mode === "detail") return;
+    if (mode === "edit") {
+      if (draft.name.trim().length < 2)
+        return setError("Escribe al menos dos caracteres en el nombre.");
+      if (draft.role !== user.role) return go("role");
     }
-    setLoading(true);
+    const password = mode === "password";
+    const deleting = mode === "delete";
+    const body = {
+      userId: user.id,
+      ...(deleting
+        ? {}
+        : password
+          ? { temporaryPassword: new FormData(event.currentTarget).get("temporaryPassword") }
+          : {
+              ...changes,
+              ...(mode === "role" && draft.role === "USER" ? { confirmDemotion: true } : {}),
+            }),
+    };
+    setBusy(true);
     setError("");
-    setFieldErrors({});
-    const data = parsed.data as z.infer<typeof adminEditorSchema>;
-    const body = self
-      ? { name: data.name, image: data.image || null }
-      : {
-          userId: user.id,
-          name: data.name,
-          email: data.email.trim().toLowerCase(),
-          role: data.role,
-          image: data.image || null,
-        };
     try {
-      const response = await fetch(self ? "/api/v1/users/me" : "/api/v1/admin/users", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch("/api/v1/admin/users" + (password ? "/password" : ""), {
+        method: deleting ? "DELETE" : password ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json", "If-Match": JSON.stringify(user.updatedAt) },
         body: JSON.stringify(body),
       });
-      const result = await response.json().catch(() => null);
       if (!response.ok) {
-        const fields = result?.error?.fields as FieldErrors | undefined;
-        if (fields) setFieldErrors(fields);
-        setError(result?.error?.message ?? "No fue posible guardar los cambios.");
+        const result = await response.json().catch(() => null);
+        const firstFieldError = result?.error?.fields
+          ? Object.values(result.error.fields)[0]
+          : null;
+        setError(
+          (typeof firstFieldError === "string" && firstFieldError) ||
+            result?.error?.message ||
+            "No se pudo completar la operación.",
+        );
         return;
       }
-      onSaved(result.data);
-      setDraft(result.data);
-      setEditing(false);
-      await Swal.fire({
-        title: "Cambios guardados",
-        icon: "success",
-        timer: 1500,
-        showConfirmButton: false,
-      });
+      onDone(
+        deleting
+          ? "Cuenta eliminada."
+          : password
+            ? "Contraseña temporal configurada."
+            : "Cambios guardados.",
+      );
     } catch {
-      setError("No fue posible conectar con el servidor.");
+      setError("No se pudo conectar con el servidor. Comprueba la cuenta antes de reintentar.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
-  async function remove() {
-    const confirmation = await Swal.fire({
-      title: "¿Eliminar usuario?",
-      text: "Solo se puede eliminar si no tiene contenido asociado.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Eliminar",
-      cancelButtonText: "Cancelar",
-      confirmButtonColor: "#b83b32",
-      reverseButtons: true,
-    });
-    if (!confirmation.isConfirmed) return;
-    setLoading(true);
-    try {
-      const response = await fetch("/api/v1/admin/users", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        setError(result?.error?.message ?? "No fue posible eliminar el usuario.");
-        return;
-      }
-      onDeleted?.(user.id);
-      onClose();
-    } catch {
-      setError("No fue posible conectar con el servidor.");
-    } finally {
-      setLoading(false);
-    }
-  }
-  async function resetPassword() {
-    const prompt = await Swal.fire({
-      title: "Restablecer contraseña",
-      text: "Define una contraseña temporal de al menos 8 caracteres. El usuario deberá cambiarla al iniciar sesión.",
-      input: "password",
-      inputAttributes: { minLength: "8", autoComplete: "new-password" },
-      showCancelButton: true,
-      confirmButtonText: "Restablecer",
-      cancelButtonText: "Cancelar",
-      inputValidator: (value) =>
-        value.length < 8 ? "La contraseña temporal debe tener al menos 8 caracteres." : undefined,
-    });
-    if (!prompt.isConfirmed || !prompt.value) return;
-    setLoading(true);
-    try {
-      const response = await fetch("/api/v1/admin/users/password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, temporaryPassword: prompt.value }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok)
-        throw new Error(result?.error?.message ?? "No fue posible restablecer la contraseña.");
-      await Swal.fire({
-        title: "Contraseña temporal configurada",
-        text: "Al iniciar sesión, el usuario deberá definir una nueva contraseña.",
-        icon: "success",
-      });
-    } catch (error) {
-      await Swal.fire({
-        title: "No se pudo restablecer",
-        text: error instanceof Error ? error.message : "Error inesperado",
-        icon: "error",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
+
   return (
-    <Modal title={self ? "Editar perfil" : "Perfil de usuario"} onClose={onClose} size="sm">
-      <Avatar
-        src={draft.image ?? undefined}
-        alt="Avatar"
-        sx={{ width: 72, height: 72, mb: 2, bgcolor: "secondary.main" }}
-      >
-        <UserRound size={30} />
-      </Avatar>
-      {editing ? (
-        <div className="modal-fields">
-          <label>
-            Nombre
-            <Input
-              autoFocus
-              value={draft.name}
-              aria-invalid={Boolean(fieldErrors.name)}
-              onChange={(event) => {
-                setDraft({ ...draft, name: event.target.value });
-                setFieldErrors({ ...fieldErrors, name: undefined });
-              }}
+    <Modal
+      title={titles[mode]}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      contentSx={{ overflowWrap: "anywhere" }}
+    >
+      <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", mb: 2 }}>
+        <Avatar
+          alt=""
+          src={user.image ?? undefined}
+          sx={{ width: 52, height: 52, bgcolor: "secondary.main" }}
+        >
+          {user.name.slice(0, 1).toUpperCase()}
+        </Avatar>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700 }}>{user.name}</Typography>
+          <Typography variant="body2">{user.email}</Typography>
+        </Box>
+      </Box>
+      {mode === "detail" ? (
+        <Box sx={{ display: "grid", gap: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Chip
+              label={formatRoleLabel(user.role)}
+              size="small"
+              color="secondary"
+              variant="outlined"
             />
-          </label>
-          {fieldErrors.name && <FormHelperText error>{fieldErrors.name}</FormHelperText>}
-          {admin && (
-            <label>
-              Correo
-              <Input
-                type="email"
-                value={draft.email}
-                aria-invalid={Boolean(fieldErrors.email)}
-                onChange={(event) => {
-                  setDraft({ ...draft, email: event.target.value });
-                  setFieldErrors({ ...fieldErrors, email: undefined });
-                }}
-              />
-            </label>
-          )}
-          {admin && fieldErrors.email && <FormHelperText error>{fieldErrors.email}</FormHelperText>}
-          {admin && (
-            <label>
-              Rol
-              <Select
-                value={draft.role}
-                aria-invalid={Boolean(fieldErrors.role)}
-                onChange={(event) => {
-                  setDraft({ ...draft, role: event.target.value });
-                  setFieldErrors({ ...fieldErrors, role: undefined });
-                }}
+            <Typography variant="body2">
+              Registro ·{" "}
+              {new Date(user.createdAt).toLocaleDateString("es-CO", {
+                timeZone: "America/Bogota",
+                dateStyle: "long",
+              })}
+            </Typography>
+          </Box>
+          <Typography>{summary}</Typography>
+          <Box
+            component="dl"
+            sx={{
+              m: 0,
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+              gap: 1.25,
+              p: 1.5,
+              borderRadius: 1.5,
+              bgcolor: "#fafaf7",
+              border: "1px solid #e2e8e4",
+            }}
+          >
+            <Box>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
               >
-                {roles.map((role) => (
-                  <MenuItem key={role} value={role}>
-                    {role}
-                  </MenuItem>
-                ))}
-              </Select>
-            </label>
+                Organización
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {user.organization ? user.organization : <EmptyValue />}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Ciudad
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {user.city?.name ? user.city.name : <EmptyValue />}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Teléfono
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {user.phone ? user.phone : <EmptyValue />}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Sitio web
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {user.website ? (
+                  <a
+                    href={user.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ textDecoration: "underline", color: "inherit" }}
+                  >
+                    {user.website}
+                  </a>
+                ) : (
+                  <EmptyValue />
+                )}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Último acceso
+              </Typography>
+              <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                {user.lastLoginAt ? (
+                  <time dateTime={user.lastLoginAt} suppressHydrationWarning>
+                    {new Date(user.lastLoginAt).toLocaleString("es-CO", {
+                      timeZone: "America/Bogota",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </time>
+                ) : (
+                  <EmptyValue />
+                )}
+              </Typography>
+            </Box>
+            <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+              <Typography
+                component="dt"
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700 }}
+              >
+                Biografía
+              </Typography>
+              <Typography component="dd" variant="body2" color="text.secondary" sx={{ m: 0 }}>
+                {user.bio ? user.bio : <EmptyValue />}
+              </Typography>
+            </Box>
+          </Box>
+          {dependencies && (
+            <Alert severity="info">
+              Para conservar los datos asociados no se puede eliminar esta cuenta.
+            </Alert>
           )}
-          {admin && fieldErrors.role && <FormHelperText error>{fieldErrors.role}</FormHelperText>}
-          <div>
-            <p className="field-label">Avatar</p>
-            <ImageUploader
-              kind="USER"
-              entityId={draft.id}
-              onUploaded={(url) => setDraft({ ...draft, image: url })}
-            />
-            {fieldErrors.image && <FormHelperText error>{fieldErrors.image}</FormHelperText>}
-          </div>
-        </div>
+          <ActionGroup>
+            <Button onClick={() => go("edit")}>Editar</Button>
+            <Button variant="outline" onClick={() => go("password")}>
+              Restablecer contraseña
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={dependencies}
+              onClick={() => go("delete")}
+              sx={{ color: "error.main" }}
+            >
+              Eliminar
+            </Button>
+          </ActionGroup>
+        </Box>
       ) : (
         <Box
-          component="dl"
-          sx={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 1.25, "& dd": { m: 0 } }}
+          component="form"
+          key={mode}
+          onSubmit={submit}
+          aria-busy={busy}
+          sx={{ display: "grid", gap: 2 }}
         >
-          <dt>Nombre</dt>
-          <dd>{draft.name}</dd>
-          <dt>Correo</dt>
-          <dd>{draft.email}</dd>
-          <dt>Rol</dt>
-          <dd>
-            <Chip label={draft.role} size="small" color="secondary" />
-          </dd>
-          <dt>Registro</dt>
-          <dd>
-            {new Intl.DateTimeFormat("es-CO", { dateStyle: "long" }).format(
-              new Date(draft.createdAt),
-            )}
-          </dd>
-        </Box>
-      )}
-      {error && (
-        <Alert severity="error" role="alert">
-          {error}
-        </Alert>
-      )}
-      <ActionGroup>
-        {editing ? (
-          <>
-            <Button variant="ghost" type="button" onClick={cancel} disabled={loading}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={() => void save()} loading={loading}>
-              Guardar
-            </Button>
-          </>
-        ) : (
-          <>
-            {canEdit && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setFieldErrors({});
-                  setEditing(true);
+          {mode === "edit" && (
+            <>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                  gap: 1.5,
                 }}
               >
-                <Pencil size={16} /> Editar
-              </Button>
-            )}
-            {canDelete && (
-              <Button
-                variant="destructive"
-                type="button"
-                onClick={() => void remove()}
-                disabled={loading}
+                <FormField label="Nombre" htmlFor="account-name">
+                  <Input
+                    autoFocus
+                    required
+                    id="account-name"
+                    value={draft.name}
+                    maxLength={100}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Correo electrónico" htmlFor="account-email">
+                  <Input
+                    id="account-email"
+                    type="email"
+                    required
+                    maxLength={254}
+                    value={draft.email}
+                    onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Rol" htmlFor="account-role">
+                  <Select
+                    native
+                    id="account-role"
+                    value={draft.role}
+                    onChange={(e) => setDraft({ ...draft, role: e.target.value })}
+                  >
+                    <option value="USER">Usuario</option>
+                    <option value="CREATOR">Creador</option>
+                  </Select>
+                </FormField>
+                <FormField label="Ciudad (opcional)" htmlFor="account-city">
+                  <Select
+                    native
+                    id="account-city"
+                    value={draft.cityId}
+                    onChange={(e) => setDraft({ ...draft, cityId: String(e.target.value) })}
+                  >
+                    <option value="">Sin ciudad seleccionada</option>
+                    {cities.map((city) => (
+                      <option key={city.id} value={city.id}>
+                        {city.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField
+                  label="Organización o colectivo (opcional)"
+                  htmlFor="account-organization"
+                >
+                  <Input
+                    id="account-organization"
+                    value={draft.organization}
+                    maxLength={120}
+                    placeholder="Nombre de la organización"
+                    onChange={(e) => setDraft({ ...draft, organization: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Teléfono / WhatsApp (opcional)" htmlFor="account-phone">
+                  <Input
+                    id="account-phone"
+                    type="tel"
+                    value={draft.phone}
+                    maxLength={30}
+                    placeholder="Ej. +57 300 123 4567"
+                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                  />
+                </FormField>
+                <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                  <FormField
+                    label="Sitio web o red principal (opcional)"
+                    htmlFor="account-website"
+                    hint="Debe iniciar con https:// o http://"
+                  >
+                    <Input
+                      id="account-website"
+                      type="url"
+                      value={draft.website}
+                      maxLength={255}
+                      placeholder="https://sitio.org"
+                      onChange={(e) => setDraft({ ...draft, website: e.target.value })}
+                    />
+                  </FormField>
+                </Box>
+                <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+                  <FormField
+                    label="Biografía corta (opcional)"
+                    htmlFor="account-bio"
+                    hint={`${draft.bio.length}/300 caracteres`}
+                  >
+                    <Textarea
+                      id="account-bio"
+                      value={draft.bio}
+                      maxLength={300}
+                      rows={3}
+                      placeholder="Descripción breve del perfil…"
+                      onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+                    />
+                  </FormField>
+                </Box>
+              </Box>
+              {user.image && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!draft.image}
+                    onChange={(e) =>
+                      setDraft({ ...draft, image: e.target.checked ? null : user.image })
+                    }
+                  />{" "}
+                  Retirar avatar sin borrar la imagen
+                </label>
+              )}
+            </>
+          )}
+          {mode === "role" && (
+            <>
+              <Typography>{summary}</Typography>
+              <Alert severity="warning">
+                {draft.role === "USER"
+                  ? "Perderá la gestión de eventos, lugares e imágenes. El contenido conservará su propietario y visibilidad."
+                  : "Podrá crear y publicar directamente sus propios eventos y lugares."}
+              </Alert>
+            </>
+          )}
+          {mode === "password" && (
+            <>
+              <Alert severity="warning">
+                Se cerrarán las sesiones vigentes y deberá cambiar la contraseña al ingresar.
+              </Alert>
+              <FormField
+                label="Contraseña temporal"
+                htmlFor="temporary-password"
+                hint="Entre 8 y 128 caracteres"
               >
-                <Trash2 size={16} /> Eliminar
-              </Button>
-            )}
-            {admin && !self && (
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => void resetPassword()}
-                disabled={loading}
-              >
-                <KeyRound size={16} /> Restablecer contraseña
-              </Button>
-            )}
-            <Button variant="ghost" type="button" onClick={onClose}>
-              Cerrar
+                <Input
+                  autoFocus
+                  required
+                  id="temporary-password"
+                  name="temporaryPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={128}
+                />
+              </FormField>
+            </>
+          )}
+          {mode === "delete" && (
+            <Alert severity="warning">
+              Se eliminarán la cuenta y sus favoritos ({favorites}). Esta acción es irreversible.
+            </Alert>
+          )}
+          {error && (
+            <Alert severity="error" role="alert">
+              {error}
+            </Alert>
+          )}
+          <ActionGroup>
+            <Button
+              type="button"
+              variant="ghost"
+              autoFocus={mode === "delete" || mode === "role"}
+              disabled={busy}
+              onClick={() => {
+                if (mode !== "role") setDraft(makeInitialDraft(user));
+                go(mode === "role" ? "edit" : "detail");
+              }}
+            >
+              Cancelar
             </Button>
-          </>
-        )}
-      </ActionGroup>
+            <Button
+              type="submit"
+              variant={mode === "delete" ? "destructive" : "primary"}
+              disabled={mode === "edit" && !Object.keys(changes).length}
+              loading={busy}
+            >
+              {mode === "delete"
+                ? "Sí, eliminar"
+                : mode === "role"
+                  ? "Confirmar cambio"
+                  : mode === "password"
+                    ? "Restablecer"
+                    : "Guardar"}
+            </Button>
+          </ActionGroup>
+        </Box>
+      )}
     </Modal>
   );
 }

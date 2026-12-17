@@ -1,9 +1,23 @@
+import type { Metadata } from "next";
+import { CatalogPageHeader } from "@/components/public/catalog-page-header";
 import { CategoryCards } from "@/components/public/category-cards";
 import { CategoryFilters } from "@/components/public/category-filters";
 import { categoryService } from "@/lib/services/category.service";
 import { Typography } from "@mui/material";
 import { PageContainer } from "@/components/ui/page-container";
-import { searchMatches } from "@/lib/utils/search";
+import { searchMatchesAll } from "@/lib/utils/search";
+
+export const metadata: Metadata = {
+  title: "Categorías",
+  description:
+    "Explora las temáticas culturales de Cultura Platform: artes, música, teatro, museos, patrimonio, naturaleza, gastronomía y más.",
+  alternates: { canonical: "/categorias" },
+  openGraph: {
+    title: "Categorías",
+    description:
+      "Explora las temáticas culturales de Cultura Platform: artes, música, teatro, museos, patrimonio, naturaleza, gastronomía y más.",
+  },
+};
 
 type CategoriesSearchParams = {
   q?: string;
@@ -21,7 +35,7 @@ export default async function CategoriesPage({
   const scope = ["EVENT", "PLACE", "BOTH"].includes(params.scope ?? "") ? params.scope : undefined;
   const filtered = categories.filter((category) => {
     const matchesQuery =
-      !query || searchMatches(category.name, query) || searchMatches(category.description, query);
+      !query || searchMatchesAll([category.name, category.description, category.slug], query);
     const matchesScope =
       !scope || category.scope === scope || (scope !== "BOTH" && category.scope === "BOTH");
     return matchesQuery && matchesScope;
@@ -29,16 +43,20 @@ export default async function CategoriesPage({
 
   return (
     <PageContainer component="main">
-      <Typography component="h1" variant="h3">
-        Categorías
-      </Typography>
-      <Typography component="p" color="text.secondary" sx={{ mb: 3 }}>
-        Explora eventos y lugares por temática.
-      </Typography>
+      <CatalogPageHeader
+        title="Categorías"
+        description="Explora eventos y lugares por temática cultural o tipo de experiencia."
+      />
 
       <CategoryFilters initialQuery={query} initialScope={scope} />
 
-      <Typography component="p" variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      <Typography
+        component="p"
+        role="status"
+        variant="body2"
+        color="text.secondary"
+        sx={{ mb: 2, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
+      >
         {filtered.length} {filtered.length === 1 ? "categoría" : "categorías"}
       </Typography>
       <CategoryCards categories={filtered} />

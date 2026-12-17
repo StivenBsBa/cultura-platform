@@ -43,6 +43,13 @@ export function RichTextEditor({
     content: initialContent
       ? richTextForEditor(initialContent)
       : { type: "doc", content: [{ type: "paragraph" }] },
+    editorProps: {
+      attributes: {
+        role: "textbox",
+        "aria-label": "Contenido enriquecido",
+        "aria-multiline": "true",
+      },
+    },
     immediatelyRender: false,
     onUpdate: ({ editor: instance }) => onChange(richTextForStorage(instance.getJSON())),
   });
@@ -71,7 +78,7 @@ export function RichTextEditor({
     editorInstance
       .chain()
       .focus()
-      .setLink({ href: normalized, target: "_blank", rel: "noreferrer" })
+      .setLink({ href: normalized, target: "_blank", rel: "noopener noreferrer" })
       .run();
   }
 
@@ -99,7 +106,7 @@ export function RichTextEditor({
       if (!prepared.data?.uploadUrl) throw new Error("No fue posible preparar la imagen");
       const uploadResponse = await fetch(prepared.data.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type },
+        headers: { "Content-Type": file.type, "If-None-Match": "*" },
         body: file,
       });
       if (!uploadResponse.ok) throw new Error("No fue posible transferir la imagen a RustFS.");

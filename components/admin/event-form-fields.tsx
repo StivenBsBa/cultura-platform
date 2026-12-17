@@ -1,53 +1,173 @@
+import { useState, type ReactNode } from "react";
 import { formatEventInput } from "@/lib/utils/event-time";
+import { formatPriceCOP } from "@/lib/utils/format";
 import { Button } from "@/components/ui/button";
+import { PlaceSelector, type SelectedPlaceDetails } from "@/components/events/place-selector";
 import { Input, Select } from "@/components/ui/form-field";
-import { Box, MenuItem, Paper, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { Box, Chip, FormControlLabel, MenuItem, Paper, Switch, Typography } from "@mui/material";
+import { Copy } from "lucide-react";
+
 export type OccurrenceDraft = { id?: string; startsAt: string; endsAt: string; timezone: string };
+
 type Props = {
-  places: Array<{ id: string; name: string }>;
   placeId?: string;
   price?: string;
   capacity?: number | string | null;
+  modality?: "IN_PERSON" | "VIRTUAL" | "HYBRID";
+  registrationUrl?: string | null;
+  audience?: string | null;
   occurrences: OccurrenceDraft[];
   onPlaceChange: () => void;
+  onPlaceDetails?: (place: SelectedPlaceDetails | null) => void;
   onChange: (items: OccurrenceDraft[]) => void;
 };
+
 const empty = (): OccurrenceDraft => ({ startsAt: "", endsAt: "", timezone: "America/Bogota" });
+
+function shiftLocalDateTime(raw: string, days: number, timezone: string): string {
+  const formatted = formatEventInput(raw, timezone);
+  if (!formatted) return "";
+  const parsed = new Date(`${formatted}:00-05:00`);
+  if (Number.isNaN(parsed.getTime())) return "";
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return formatEventInput(parsed.toISOString(), timezone);
+}
+
 export function EventFormFields({
-  places,
   placeId,
   price,
   capacity,
+  modality = "IN_PERSON",
+  registrationUrl,
+  audience,
   occurrences,
   onChange,
   onPlaceChange,
+  onPlaceDetails,
 }: Props) {
+  const [priceValue, setPriceValue] = useState(price ?? "0");
+  const [currentModality, setCurrentModality] = useState<"IN_PERSON" | "VIRTUAL" | "HYBRID">(
+    modality,
+  );
+  const numericPrice = Number(priceValue);
+  const isFree = priceValue !== "" && Number.isFinite(numericPrice) && numericPrice === 0;
+  const priceLabel =
+    priceValue !== "" && Number.isFinite(numericPrice) && numericPrice >= 0
+      ? formatPriceCOP(numericPrice)
+      : null;
+
+  function duplicateOccurrence(index: number, days: number) {
+    if (occurrences.length >= 50) return;
+    const base = occurrences[index];
+    const next: OccurrenceDraft = {
+      startsAt: shiftLocalDateTime(base.startsAt, days, base.timezone),
+      endsAt: shiftLocalDateTime(base.endsAt, days, base.timezone),
+      timezone: base.timezone,
+    };
+    onChange([...occurrences.slice(0, index + 1), next, ...occurrences.slice(index + 1)]);
+  }
+
   return (
-    <>
-      <Field label="Lugar">
-        <Select
-          name="placeId"
-          displayEmpty
-          inputProps={{ "aria-label": "Lugar" }}
-          onChange={onPlaceChange}
-          required
-          defaultValue={placeId ?? ""}
-        >
-          <MenuItem value="">Selecciona un lugar</MenuItem>
-          {places.map((place) => (
-            <MenuItem key={place.id} value={place.id}>
-              {place.name}
-            </MenuItem>
-          ))}
-        </Select>
-      </Field>
-      <Field label="Precio en COP (0 si es gratis)">
-        <Input name="price" type="number" min="0" step="0.01" defaultValue={price ?? "0"} />
-      </Field>
-      <Field label="Capacidad (opcional)">
-        <Input name="capacity" type="number" min="1" defaultValue={capacity ?? ""} />
-      </Field>
+    <Box sx={{ display: "grid", gap: 3 }}>
+      <PlaceSelector initialId={placeId} onChange={onPlaceChange} onPlaceDetails={onPlaceDetails} />
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+          gap: 2,
+          alignItems: "start",
+        }}
+      >
+        <Box sx={{ display: "grid", gap: 0.75 }}>
+          <Field label="Precio en COP (0 si es gratis)">
+            <Input
+              name="price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={priceValue}
+              onChange={(event) => setPriceValue(event.target.value)}
+            />
+          </Field>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              flexWrap: "wrap",
+            }}
+          >
+            <FormControlLabel
+              sx={{ m: 0 }}
+              control={
+                <Switch
+                  size="small"
+                  checked={isFree}
+                  onChange={(event) => setPriceValue(event.target.checked ? "0" : "20000")}
+                />
+              }
+              label={<Typography variant="body2">Entrada libre</Typography>}
+            />
+            {priceLabel && (
+              <Chip
+                size="small"
+                label={priceLabel}
+                color={numericPrice === 0 ? "secondary" : "default"}
+                variant="outlined"
+              />
+            )}
+          </Box>
+        </Box>
+
+        <Field label="Capacidad (opcional)">
+          <Input
+            name="capacity"
+            type="number"
+            min="1"
+            placeholder="Ej. 120"
+            defaultValue={capacity ?? ""}
+          />
+        </Field>
+
+        <Field label="Modalidad">
+          <Select
+            name="modality"
+            inputProps={{ "aria-label": "Modalidad" }}
+            value={currentModality}
+            onChange={(event) =>
+              setCurrentModality(event.target.value as "IN_PERSON" | "VIRTUAL" | "HYBRID")
+            }
+          >
+            <MenuItem value="IN_PERSON">Presencial</MenuItem>
+            <MenuItem value="VIRTUAL">Virtual</MenuItem>
+            <MenuItem value="HYBRID">Híbrido</MenuItem>
+          </Select>
+        </Field>
+
+        <Field label="Público recomendado (opcional)">
+          <Input
+            name="audience"
+            maxLength={120}
+            placeholder="Ej. Todo público, Familiar, +14 años"
+            defaultValue={audience ?? ""}
+          />
+        </Field>
+
+        <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+          <Field label="Enlace de inscripción o boletería (opcional)">
+            <Input
+              name="registrationUrl"
+              type="url"
+              maxLength={255}
+              placeholder="https://inscripciones.tu-evento.org"
+              defaultValue={registrationUrl ?? ""}
+            />
+          </Field>
+        </Box>
+      </Box>
+
       <Box component="section" aria-label="Fechas del evento" sx={{ display: "grid", gap: 1.5 }}>
         <Box
           sx={{
@@ -59,16 +179,17 @@ export function EventFormFields({
           }}
         >
           <Box>
-            <Typography component="h2" variant="h6">
+            <Typography component="h3" variant="h6" sx={{ fontWeight: 700 }}>
               Fechas y horarios
             </Typography>
-            <Typography component="p" color="text.secondary">
-              Agrega todas las fechas en las que se realizará el evento.
+            <Typography component="p" variant="body2" color="text.secondary">
+              Agrega todas las funciones o sesiones del evento en horario de Colombia.
             </Typography>
           </Box>
           <Button
             type="button"
             variant="secondary"
+            disabled={occurrences.length >= 50}
             onClick={() => onChange([...occurrences, empty()])}
           >
             Agregar fecha
@@ -76,17 +197,25 @@ export function EventFormFields({
         </Box>
         {occurrences.map((item, index) => (
           <Paper
+            component="fieldset"
             key={item.id ?? `new-${index}`}
             variant="outlined"
             sx={{
               display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(3, minmax(0, 1fr)) auto" },
+              gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2,minmax(0,1fr))" },
               alignItems: "end",
               gap: 1.5,
-              p: 1.5,
-              bgcolor: "background.default",
+              p: 2,
+              borderRadius: 1.5,
+              borderColor: "#d9e1dc",
+              minWidth: 0,
+              "& input": { minWidth: 0 },
+              bgcolor: "#fafaf7",
             }}
           >
+            <legend style={{ fontWeight: 700, padding: "0 6px", color: "#153c32" }}>
+              Fecha {index + 1}
+            </legend>
             <Field label="Inicio">
               <Input
                 type="datetime-local"
@@ -128,18 +257,42 @@ export function EventFormFields({
                 }
               />
             </Field>
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={occurrences.length === 1}
-              onClick={() => onChange(occurrences.filter((_, position) => position !== index))}
-            >
-              Eliminar fecha
-            </Button>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, justifyContent: "flex-end" }}>
+              {item.startsAt && item.endsAt && occurrences.length < 50 && (
+                <>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    startIcon={<Copy size={14} aria-hidden="true" />}
+                    onClick={() => duplicateOccurrence(index, 1)}
+                    sx={{ fontSize: "0.8rem", px: 1.25 }}
+                  >
+                    +1 día
+                  </Button>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    startIcon={<Copy size={14} aria-hidden="true" />}
+                    onClick={() => duplicateOccurrence(index, 7)}
+                    sx={{ fontSize: "0.8rem", px: 1.25 }}
+                  >
+                    +1 semana
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="ghost"
+                type="button"
+                disabled={occurrences.length === 1}
+                onClick={() => onChange(occurrences.filter((_, position) => position !== index))}
+              >
+                Eliminar fecha
+              </Button>
+            </Box>
           </Paper>
         ))}
       </Box>
-    </>
+    </Box>
   );
 }
 

@@ -6,16 +6,16 @@ import { apiData, apiError } from "@/lib/api/response";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { categoryService } from "@/lib/services/category.service";
 export async function GET() {
-  if (!(await admin())) return apiError("Forbidden", 403);
-  const data = await categoryService.list();
+  const actor = await currentActor();
+  if (!actor) return apiError("Unauthorized", 401);
+  if (!canManageUsers(actor)) return apiError("Forbidden", 403);
+  const data = await categoryService.listAdmin();
   return apiData(data);
 }
-async function admin() {
-  const actor = await currentActor();
-  return actor && canManageUsers(actor) ? actor : null;
-}
 export async function POST(request: NextRequest) {
-  if (!(await admin())) return apiError("Forbidden", 403);
+  const actor = await currentActor();
+  if (!actor) return apiError("Unauthorized", 401);
+  if (!canManageUsers(actor)) return apiError("Forbidden", 403);
   const parsed = categorySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("Invalid category", 422);
   try {
