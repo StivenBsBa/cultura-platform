@@ -64,7 +64,7 @@ async function fixture() {
 test("filtra y pagina eventos y lugares con fechas colombianas", async ({ page }) => {
   const { authorId, placeId } = await fixture();
   const db = database();
-  const { cityId } = await db.place.findUniqueOrThrow({ where: { id: placeId } });
+  const { cityId } = await db.place.findUniqueOrThrow({ where: { id: placeId! } });
   try {
     const tag = runId!.slice(0, 12);
     const name = "Ágora " + tag;
@@ -231,7 +231,7 @@ test("permisos de autor, usuario y otro creador, fechas e identificadores", asyn
     const privatePlace = await (
       await creator.request.post("/api/v1/places", {
         data: {
-          cityId: (await database().place.findUniqueOrThrow({ where: { id: placeId } })).cityId,
+          cityId: (await database().place.findUniqueOrThrow({ where: { id: placeId! } })).cityId,
           name: "Privado " + runId,
           address: "Calle prueba",
           summary: data.summary,
@@ -335,7 +335,7 @@ test("varias fechas, mapa, Tiptap y portada compartida con lugar", async ({
 }) => {
   test.setTimeout(75000);
   const { placeId, authorId } = await fixture();
-  const place = await database().place.findUniqueOrThrow({ where: { id: placeId } });
+  const place = await database().place.findUniqueOrThrow({ where: { id: placeId! } });
   expect(place.authorId).toBe(authorId);
   await login(page);
   await page.setViewportSize({ width: 390, height: 900 });
@@ -507,7 +507,7 @@ test("asignación de CREATOR, sesiones vigentes y retirada concurrente de evento
     expect(await assign(page, "CREATOR")).toBe(200);
     expect(await sessionRole()).toBe("CREATOR");
     const { placeId } = await fixture();
-    const { cityId } = await db.place.findUniqueOrThrow({ where: { id: placeId } });
+    const { cityId } = await db.place.findUniqueOrThrow({ where: { id: placeId! } });
     for (const kind of ["places", "events"]) {
       const common = {
         name: "QA Direct " + kind + " " + runId,
