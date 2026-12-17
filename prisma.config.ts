@@ -4,7 +4,7 @@ import { requirePostgresUrlForRole } from "./lib/db/connection-url";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations", seed: "tsx prisma/seed.ts" },
+  migrations: { path: "prisma/migrations" },
   datasource: {
     url: requirePostgresUrlForRole(
       env("MIGRATION_DATABASE_URL"),

@@ -90,21 +90,27 @@ model Place {
   withdrawnByAdmin Boolean @default(false)
   coverMediaId String?
   address     String
-  openingHours String?                               @db.VarChar(200)
-  phone       String?                                @db.VarChar(30)
-  website     String?                                @db.VarChar(255)
-  location    Unsupported("geography(Point, 4326)")?
-  status      ContentStatus                          @default(DRAFT)
-  cityId      String
-  authorId    String
-  createdAt   DateTime                               @default(now())
-  updatedAt   DateTime                               @updatedAt
-  city        City                                   @relation(fields: [cityId], references: [id])
-  author      User                                   @relation("PlaceAuthor", fields: [authorId], references: [id])
-  events      Event[]
-  categories  PlaceCategory[]
-  favorites   PlaceFavorite[]
-  coverMedia  MediaAsset?                            @relation("PlaceCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  openingHours  String?                                @db.VarChar(200)
+  phone         String?                                @db.VarChar(30)
+  email         String?                                @db.VarChar(160)
+  website       String?                                @db.VarChar(255)
+  schedule      Json?
+  socialLinks   Json?
+  accessibility String[]                               @default([])
+  services      String[]                               @default([])
+  location      Unsupported("geography(Point, 4326)")?
+  status        ContentStatus                          @default(DRAFT)
+  cityId        String
+  authorId      String
+  createdAt     DateTime                               @default(now())
+  updatedAt     DateTime                               @updatedAt
+  city          City                                   @relation(fields: [cityId], references: [id])
+  author        User                                   @relation("PlaceAuthor", fields: [authorId], references: [id])
+  events        Event[]
+  categories    PlaceCategory[]
+  favorites     PlaceFavorite[]
+  gallery       PlaceGalleryMedia[]
+  coverMedia    MediaAsset?                            @relation("PlaceCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([authorId])
@@ -121,15 +127,17 @@ model Event {
   coverMediaId String?
   price       Decimal           @db.Decimal(12, 2)
   capacity    Int?
-  modality    EventModality     @default(IN_PERSON)
-  registrationUrl String?       @db.VarChar(255)
-  audience    String?           @db.VarChar(120)
-  status      ContentStatus     @default(DRAFT)
-  placeId     String
-  authorId    String
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  place       Place             @relation(fields: [placeId], references: [id])
+  modality          EventModality     @default(IN_PERSON)
+  registrationUrl   String?           @db.VarChar(255)
+  virtualUrl        String?           @db.VarChar(255)
+  virtualUrlPrivate Boolean           @default(false)
+  audience          String?           @db.VarChar(120)
+  status            ContentStatus     @default(DRAFT)
+  placeId           String?
+  authorId          String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  place             Place?            @relation(fields: [placeId], references: [id], onDelete: Restrict)
   author      User              @relation("EventAuthor", fields: [authorId], references: [id])
   occurrences EventOccurrence[]
   categories  EventCategory[]
@@ -147,8 +155,10 @@ model EventOccurrence {
   eventId   String
   startsAt  DateTime      @db.Timestamptz(3)
   endsAt    DateTime      @db.Timestamptz(3)
-  timezone  String        @default("America/Bogota")
-  status    ContentStatus @default(DRAFT)
+  timezone       String        @default("America/Bogota")
+  isRescheduled  Boolean       @default(false)
+  rescheduleNote String?       @db.VarChar(200)
+  status         ContentStatus @default(DRAFT)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   event     Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -202,6 +212,17 @@ model PlaceCategory {
   @@index([categoryId])
 }
 
+model PlaceGalleryMedia {
+  placeId  String
+  mediaId  String
+  position Int        @default(0)
+  place    Place      @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  media    MediaAsset @relation("PlaceGallery", fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([placeId, mediaId])
+  @@index([mediaId])
+}
+
 model EventFavorite {
   userId    String
   eventId   String
@@ -237,8 +258,9 @@ model MediaAsset {
   ownerId   String
   createdAt DateTime @default(now())
   owner     User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  eventCovers Event[] @relation("EventCover")
-  placeCovers Place[] @relation("PlaceCover")
+  eventCovers    Event[]             @relation("EventCover")
+  placeCovers    Place[]             @relation("PlaceCover")
+  placeGalleries PlaceGalleryMedia[] @relation("PlaceGallery")
 
   @@index([ownerId])
 }

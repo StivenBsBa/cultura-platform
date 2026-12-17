@@ -84,7 +84,12 @@ CREATE TABLE "Place" (
     "address" TEXT NOT NULL,
     "openingHours" VARCHAR(200),
     "phone" VARCHAR(30),
+    "email" VARCHAR(160),
     "website" VARCHAR(255),
+    "schedule" JSONB,
+    "socialLinks" JSONB,
+    "accessibility" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    "services" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
     "location" geography(Point, 4326),
     "status" "ContentStatus" NOT NULL DEFAULT 'DRAFT',
     "cityId" TEXT NOT NULL,
@@ -108,9 +113,11 @@ CREATE TABLE "Event" (
     "capacity" INTEGER,
     "modality" "EventModality" NOT NULL DEFAULT 'IN_PERSON',
     "registrationUrl" VARCHAR(255),
+    "virtualUrl" VARCHAR(255),
+    "virtualUrlPrivate" BOOLEAN NOT NULL DEFAULT false,
     "audience" VARCHAR(120),
     "status" "ContentStatus" NOT NULL DEFAULT 'DRAFT',
-    "placeId" TEXT NOT NULL,
+    "placeId" TEXT,
     "authorId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -125,6 +132,8 @@ CREATE TABLE "EventOccurrence" (
     "startsAt" TIMESTAMPTZ(3) NOT NULL,
     "endsAt" TIMESTAMPTZ(3) NOT NULL,
     "timezone" TEXT NOT NULL DEFAULT 'America/Bogota',
+    "isRescheduled" BOOLEAN NOT NULL DEFAULT false,
+    "rescheduleNote" VARCHAR(200),
     "status" "ContentStatus" NOT NULL DEFAULT 'DRAFT',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -159,6 +168,15 @@ CREATE TABLE "PlaceCategory" (
     "categoryId" TEXT NOT NULL,
 
     CONSTRAINT "PlaceCategory_pkey" PRIMARY KEY ("placeId","categoryId")
+);
+
+-- CreateTable
+CREATE TABLE "PlaceGalleryMedia" (
+    "placeId" TEXT NOT NULL,
+    "mediaId" TEXT NOT NULL,
+    "position" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "PlaceGalleryMedia_pkey" PRIMARY KEY ("placeId","mediaId")
 );
 
 -- CreateTable
@@ -278,6 +296,9 @@ CREATE INDEX "EventCategory_categoryId_idx" ON "EventCategory"("categoryId");
 CREATE INDEX "PlaceCategory_categoryId_idx" ON "PlaceCategory"("categoryId");
 
 -- CreateIndex
+CREATE INDEX "PlaceGalleryMedia_mediaId_idx" ON "PlaceGalleryMedia"("mediaId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "MediaAsset_objectKey_key" ON "MediaAsset"("objectKey");
 
 -- CreateIndex
@@ -327,6 +348,12 @@ ALTER TABLE "PlaceCategory" ADD CONSTRAINT "PlaceCategory_placeId_fkey" FOREIGN 
 
 -- AddForeignKey
 ALTER TABLE "PlaceCategory" ADD CONSTRAINT "PlaceCategory_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PlaceGalleryMedia" ADD CONSTRAINT "PlaceGalleryMedia_placeId_fkey" FOREIGN KEY ("placeId") REFERENCES "Place"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PlaceGalleryMedia" ADD CONSTRAINT "PlaceGalleryMedia_mediaId_fkey" FOREIGN KEY ("mediaId") REFERENCES "MediaAsset"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "EventFavorite" ADD CONSTRAINT "EventFavorite_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -404,12 +431,22 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+CREATE FUNCTION guard_gallery_media_reference() RETURNS trigger AS $$
+BEGIN
+  PERFORM guard_media_reference(NEW."mediaId");
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TRIGGER "Event_media_reference_guard"
   BEFORE INSERT OR UPDATE OF "coverMediaId", content ON "Event"
   FOR EACH ROW EXECUTE FUNCTION guard_content_media_references();
 CREATE TRIGGER "Place_media_reference_guard"
   BEFORE INSERT OR UPDATE OF "coverMediaId", content ON "Place"
   FOR EACH ROW EXECUTE FUNCTION guard_content_media_references();
+CREATE TRIGGER "PlaceGalleryMedia_media_reference_guard"
+  BEFORE INSERT OR UPDATE OF "mediaId" ON "PlaceGalleryMedia"
+  FOR EACH ROW EXECUTE FUNCTION guard_gallery_media_reference();
 CREATE TRIGGER "User_avatar_reference_guard"
   BEFORE INSERT OR UPDATE OF image ON "User"
   FOR EACH ROW EXECUTE FUNCTION guard_user_avatar_reference();
