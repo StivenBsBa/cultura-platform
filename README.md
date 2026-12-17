@@ -11,7 +11,7 @@ La aplicación sigue una separación por capas sobre Next.js App Router (output 
 - `components/`: componentes de interfaz reutilizables (`ui/`, `public/`, `admin/`, `dashboard/`, `maps/`, `editor/`, `profile/`), incluyendo `SmartSearchBar`, `ActiveFiltersBar`, `PlaceMap`, `LocationPicker` y `DetailActions`.
 - `lib/services/` y `lib/repositories/`: lógica de negocio, publicación directa, búsqueda multi-término, caché/rate limiting en Redis y acceso a PostgreSQL/PostGIS mediante Prisma.
 - `lib/storage/`: cliente S3 compatible con RustFS, URLs firmadas, validación binaria y miniaturas WebP con `sharp`.
-- `prisma/`: esquema consolidado (`schema.prisma`), migración base (`migrations/20261217120000_init`) y seed idempotente (`seed.ts` + `seed-data.ts`).
+- `prisma/`: esquema consolidado (`schema.prisma`) y migración inicial limpia (`migrations/20261217120000_init`), sin datos demo.
 
 ## Requisitos
 
@@ -51,7 +51,21 @@ docker compose up -d --build
 docker compose ps
 ```
 
-El servicio `bootstrap` aplica migraciones y permisos. Solo ejecuta el seed con `RUN_DB_SEED=true` y `SEED_USER_PASSWORD` definida. La app espera a que termine correctamente. El seed usa `upsert` y no duplica datos.
+El servicio `bootstrap` aplica únicamente migraciones y permisos de mínimo privilegio, sin insertar datos de prueba ni crear usuarios automáticamente. La aplicación arranca con la base de datos vacía lista para configurar el catálogo real.
+
+### Aprovisionamiento manual del primer administrador
+
+Una vez inicializada la base de datos, crea el único `ADMIN` inicial mediante el operador manual:
+
+```bash
+# Mediante Docker Compose (recomendado)
+docker compose run --rm -it bootstrap node scripts/create-admin.mjs
+
+# O desde el host WSL (requiere MIGRATION_DATABASE_URL con cultura_migrator)
+npm run admin:create
+```
+
+El script solicita nombre, correo y contraseña de forma interactiva (con entrada oculta y validación de contraseña fuerte), solo funciona si aún no existe un `ADMIN`, no permite elevar cuentas existentes y registra `CREATE_INITIAL_ADMIN` en `AuditLog`. Una vez creado el administrador, queda deshabilitado automáticamente.
 
 ## Variables de entorno
 
@@ -68,8 +82,6 @@ Copie `.env.example`; no suba `.env`.
 | `MIGRATION_DATABASE_URL`          | Prisma CLI en WSL     | Migraciones, seed y Prisma Studio                                  | `cultura_migrator`                                          |
 | `EXTERNAL_RUNTIME_DATABASE_URL`   | No                    | Override externo runtime para Compose                              | `cultura_runtime`                                           |
 | `EXTERNAL_MIGRATION_DATABASE_URL` | No                    | Override externo migrator para Compose                             | `cultura_migrator`                                          |
-| `RUN_DB_SEED`                     | No                    | Ejecuta el seed del bootstrap solo con `true`                      | `false`                                                     |
-| `SEED_USER_PASSWORD`              | Solo seed explícito   | Contraseña única de las cuentas demo                               | Secreto generado                                            |
 | `AUTH_SECRET`                     | Sí                    | Secreto Auth.js                                                    | `openssl rand -hex 32`                                      |
 | `NEXTAUTH_SECRET`                 | No                    | Alternativa con prioridad sobre `AUTH_SECRET`                      | secreto compatible                                          |
 | `AUTH_URL`                        | Recomendado           | URL usada por layout, sitemap y robots                             | `http://localhost:3000`                                     |
@@ -132,7 +144,7 @@ NODE_ENV="development"
 
 Desarrollo desde WSL usa `localhost` y `DATABASE_URL` con `cultura_runtime`. Los comandos Prisma usan `MIGRATION_DATABASE_URL` con `cultura_migrator`. Dentro de Compose, `app` recibe solo `DATABASE_URL` runtime y `bootstrap` recibe solo `MIGRATION_DATABASE_URL`; `EXTERNAL_MIGRATION_DATABASE_URL` se transmite únicamente a bootstrap para verificar el destino. Las migraciones y los grants se ejecutan usando la misma URL migrator, y cualquier error detiene el arranque.
 
-Para PostgreSQL externo en Compose, configure ambas URLs externas por separado y apúntelas a la misma base. La app valida que su URL use `cultura_runtime`; Prisma y bootstrap validan `cultura_migrator`. No incluya credenciales administrativas. Bootstrap omite el seed por defecto; `RUN_DB_SEED=true` requiere definir explícitamente `SEED_USER_PASSWORD`. No se publica el puerto local de PostgreSQL en interfaces externas.
+Para PostgreSQL externo en Compose, configure ambas URLs externas por separado y apúntelas a la misma base. La app valida que su URL use `cultura_runtime`; Prisma y bootstrap validan `cultura_migrator`. No incluya credenciales administrativas. Bootstrap aplica únicamente migraciones y permisos, sin insertar datos demo. No se publica el puerto local de PostgreSQL en interfaces externas.
 
 ### Secretos y Geoapify
 
@@ -167,7 +179,7 @@ Genera `REDIS_PASSWORD` con `openssl rand -hex 32` y copia el mismo valor en `RE
 
 PostgreSQL y Redis publican sus puertos en loopback y participan en las redes `backend` y `public`. RustFS expone API en `127.0.0.1:9000`; la consola usa el puerto interno 9001 y no se publica. Next standalone corre como usuario `cultura` (UID 10001), con healthcheck y reinicio automático.
 
-## PostgreSQL, Prisma y seed
+## PostgreSQL y Prisma
 
 PostgreSQL incluye PostGIS. `Place.location` es `geography(Point,4326)`, con índice GiST; proximidad usa `ST_DWithin` y `ST_Distance`.
 
@@ -175,12 +187,12 @@ PostgreSQL incluye PostGIS. `Place.location` es `geography(Point,4326)`, con ín
 npm run db:generate
 npx prisma migrate deploy
 npx prisma migrate status
-npm run db:seed
 npm run db:migrate
 npm run db:studio
+npm run admin:create
 ```
 
-Los comandos Prisma usan `MIGRATION_DATABASE_URL` y el rol `cultura_migrator`; `npm run db:migrate` aplica migraciones existentes (`migrate deploy`) sin crear una shadow database. La migración inicial `20261217120000_init` asume PostGIS instalado previamente por `docker/postgres-init.sql` (rol `cultura`) y no debe modificarse tras la consolidación: cualquier cambio futuro del esquema debe agregarse en una nueva migración incremental. El bootstrap ejecuta migraciones y luego grants en el mismo destino. El seed idempotente requiere `SEED_USER_PASSWORD` explícita y solo se ejecuta mediante `npm run db:seed` o `RUN_DB_SEED=true`; no hay una contraseña demo predeterminada.
+Los comandos Prisma usan `MIGRATION_DATABASE_URL` y el rol `cultura_migrator`; `npm run db:migrate` aplica migraciones existentes (`migrate deploy`) sin crear una shadow database. La migración inicial `20261217120000_init` crea exclusivamente la estructura (sin `INSERT` de datos demo), asume PostGIS instalado previamente por `docker/postgres-init.sql` (rol `cultura`) y no debe modificarse tras la consolidación: cualquier cambio futuro del esquema debe agregarse en una nueva migración incremental. El bootstrap ejecuta migraciones y luego grants en el mismo destino. Los datos de prueba locales se mantienen fuera del repositorio en `.local/` (ignorado por Git y Docker).
 
 Si una instalación persistente anterior todavía tiene tablas y tipos de la aplicación propiedad de `cultura`, compruebe su ownership antes de actualizar el esquema. Antes de ejecutar migraciones nuevas, transfiera esos objetos con `docker/postgres-transfer-app-ownership.sql`, conectado como el rol administrativo del clúster. La instalación actual ya tiene los objetos de la aplicación bajo `cultura_migrator` y no requiere ese paso.
 
@@ -217,18 +229,19 @@ El registro crea cuentas `USER`. Solo el único `ADMIN` asigna `CREATOR`. Cada c
 
 Los eventos y lugares se crean como borradores (`DRAFT`) o se publican directamente (`PUBLISHED`). El autor puede archivar (`ARCHIVED`) y republicar. Cuando ADMIN retira una publicación ajena, `withdrawnByAdmin` mantiene el archivo bloqueado para publicación hasta que ADMIN lo habilite. Los listados públicos solo muestran `PUBLISHED`. El editor envía `If-Match` con la fecha `updatedAt` entre comillas para detectar versiones obsoletas.
 
-| Comando                                                     | Función                               |
-| ----------------------------------------------------------- | ------------------------------------- |
-| `npm run dev`                                               | Desarrollo Next.js                    |
-| `npm run build` / `npm run start`                           | Build y producción                    |
-| `npm run typecheck` / `npm run lint`                        | TypeScript y ESLint                   |
-| `npm run format` / `npm run format:check`                   | Formatea / comprueba Prettier         |
-| `npm run test`                                              | Unit e integration consecutivos       |
-| `npm run test:unit` / `npm run test:integration`            | Suites Vitest                         |
-| `npm run test:coverage`                                     | Cobertura Vitest (unit + integration) |
-| `npm run test:e2e`                                          | Playwright; inicia dev si hace falta  |
-| `npm run db:generate`, `db:migrate`, `db:seed`, `db:studio` | Prisma                                |
-| `npm run docker:up` / `npm run docker:down`                 | Compose                               |
+| Comando                                          | Función                               |
+| ------------------------------------------------ | ------------------------------------- |
+| `npm run dev`                                    | Desarrollo Next.js                    |
+| `npm run build` / `npm run start`                | Build y producción                    |
+| `npm run typecheck` / `npm run lint`             | TypeScript y ESLint                   |
+| `npm run format` / `npm run format:check`        | Formatea / comprueba Prettier         |
+| `npm run test`                                   | Unit e integration consecutivos       |
+| `npm run test:unit` / `npm run test:integration` | Suites Vitest                         |
+| `npm run test:coverage`                          | Cobertura Vitest (unit + integration) |
+| `npm run test:e2e`                               | Playwright; inicia dev si hace falta  |
+| `npm run db:generate`, `db:migrate`, `db:studio` | Prisma                                |
+| `npm run admin:create`                           | Provisión manual del primer ADMIN     |
+| `npm run docker:up` / `npm run docker:down`      | Compose                               |
 
 ### Playwright en Ubuntu WSL
 
@@ -307,7 +320,7 @@ Para restaurar en una base limpia:
 
 1. Inicializa PostGIS y roles con `docker/postgres-init.sql` y `docker/postgres-security-roles.sql`.
 2. Restaura el volcado con `docker compose exec -T postgres pg_restore -U cultura -d cultura_platform --no-owner --role=cultura_migrator < backup.dump`.
-3. Reaplica grants con `docker compose run --rm --no-deps bootstrap` (con `RUN_DB_SEED=false`).
+3. Reaplica grants con `docker compose run --rm --no-deps bootstrap`.
 4. Restaura `RUSTFS_DATA_DIR` conservando propiedad `10001:10001` y ejecuta `docker compose run --rm rustfs-bucket-init`.
 5. Verifica consistencia entre PostgreSQL y RustFS:
 
