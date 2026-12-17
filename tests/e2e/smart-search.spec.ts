@@ -7,7 +7,7 @@ test.describe("Buscadores dinámicos, autocompletado y filtros inmediatos", () =
     await page.goto("/eventos");
 
     const search = page.getByRole("searchbox", { name: "Buscar eventos" });
-    await search.fill("mu");
+    await search.fill("qa");
     const listbox = page.getByRole("listbox", { name: "Sugerencias de búsqueda" });
     await expect(listbox).toBeVisible();
 
@@ -21,12 +21,12 @@ test.describe("Buscadores dinámicos, autocompletado y filtros inmediatos", () =
     // Activar filtro "Gratis" debe actualizar URL automáticamente sin hacer clic en Filtrar
     await page.getByLabel("Gratis").check();
     await expect.poll(() => new URL(page.url()).searchParams.get("free")).toBe("true");
-    await expect(page.getByText("Entrada libre", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Quitar filtro Entrada libre")).toBeVisible();
 
     // Recargar página conserva filtros activos
     await page.reload();
     await expect(page.getByLabel("Gratis")).toBeChecked();
-    await expect(page.getByText("Entrada libre", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Quitar filtro Entrada libre")).toBeVisible();
 
     // Quitar filtro individual
     await page.getByLabel("Quitar filtro Entrada libre").click();

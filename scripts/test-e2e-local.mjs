@@ -139,7 +139,7 @@ try {
     const eventId = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
     const occurrenceId = "c" + randomUUID().replaceAll("-", "").slice(0, 24);
     sql(
-      `INSERT INTO "Place" (id,name,slug,summary,address,status,"cityId","authorId","updatedAt") VALUES ('${placeId}','QA E2E Place ${run}','qa-e2e-place-${run}','Temporary published place for Playwright regressions.','Calle E2E 1','PUBLISHED','${cityId}','${creatorId}',now()); INSERT INTO "Event" (id,name,slug,summary,price,status,"placeId","authorId","updatedAt") VALUES ('${eventId}','QA E2E Event ${run}','qa-e2e-event-${run}','Temporary published event for Playwright regressions.',0,'PUBLISHED','${placeId}','${creatorId}',now()); INSERT INTO "EventOccurrence" (id,"eventId","startsAt","endsAt",timezone,status,"updatedAt") VALUES ('${occurrenceId}','${eventId}','2031-01-01T10:00:00Z','2031-01-01T11:00:00Z','America/Bogota','PUBLISHED',now());`,
+      `INSERT INTO "Place" (id,name,slug,summary,address,location,status,"cityId","authorId","updatedAt") VALUES ('${placeId}','QA E2E Place ${run}','qa-e2e-place-${run}','Temporary published place for Playwright regressions.','Calle E2E 1',ST_SetSRID(ST_MakePoint(-75.5636, 6.2518), 4326)::geography,'PUBLISHED','${cityId}','${creatorId}',now()); INSERT INTO "Event" (id,name,slug,summary,price,status,"placeId","authorId","updatedAt") VALUES ('${eventId}','QA E2E Event ${run}','qa-e2e-event-${run}','Temporary published event for Playwright regressions.',0,'PUBLISHED','${placeId}','${creatorId}',now()); INSERT INTO "EventOccurrence" (id,"eventId","startsAt","endsAt",timezone,status,"updatedAt") VALUES ('${occurrenceId}','${eventId}','2031-01-01T10:00:00Z','2031-01-01T11:00:00Z','America/Bogota','PUBLISHED',now());`,
     );
   }
   if (
