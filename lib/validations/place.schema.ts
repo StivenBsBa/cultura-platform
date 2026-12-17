@@ -1,5 +1,11 @@
 import { ContentStatus } from "@/generated/prisma/client";
 import { z } from "zod";
+import {
+  PLACE_ACCESSIBILITY_VALUES,
+  PLACE_SERVICE_VALUES,
+  SOCIAL_NETWORKS,
+  WEEK_DAYS,
+} from "@/lib/content/place-attributes";
 import { coordinatesSchema, paginationSchema } from "./common";
 const categoryIdsSchema = z
   .array(z.string().cuid())
@@ -42,6 +48,59 @@ const optionalWebsite = z.preprocess(
     .optional(),
 );
 
+const optionalEmail = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .trim()
+    .max(160)
+    .email("Ingresa un correo electrónico válido.")
+    .transform((v) => v.toLowerCase())
+    .nullable()
+    .optional(),
+);
+
+const scheduleSchema = z.preprocess(
+  (v) => (v && typeof v === "object" && Object.keys(v).length === 0 ? null : v),
+  z
+    .strictObject(
+      Object.fromEntries(WEEK_DAYS.map(({ key }) => [key, optionalText(80)])) as Record<
+        (typeof WEEK_DAYS)[number]["key"],
+        ReturnType<typeof optionalText>
+      >,
+    )
+    .nullable()
+    .optional(),
+);
+
+const socialLinksSchema = z.preprocess(
+  (v) => (v && typeof v === "object" && Object.keys(v).length === 0 ? null : v),
+  z
+    .strictObject(
+      Object.fromEntries(SOCIAL_NETWORKS.map(({ key }) => [key, optionalWebsite])) as Record<
+        (typeof SOCIAL_NETWORKS)[number]["key"],
+        typeof optionalWebsite
+      >,
+    )
+    .nullable()
+    .optional(),
+);
+
+const accessibilitySchema = z
+  .array(z.enum(PLACE_ACCESSIBILITY_VALUES as [string, ...string[]]))
+  .max(12)
+  .refine((items) => new Set(items).size === items.length, "Atributos repetidos.");
+
+const servicesSchema = z
+  .array(z.enum(PLACE_SERVICE_VALUES as [string, ...string[]]))
+  .max(12)
+  .refine((items) => new Set(items).size === items.length, "Servicios repetidos.");
+
+const galleryMediaIdsSchema = z
+  .array(z.string().cuid())
+  .max(12, "Puedes agregar hasta 12 fotografías a la galería.")
+  .refine((ids) => new Set(ids).size === ids.length, "No repitas imágenes en la galería.");
+
 export const placeCreateSchema = z.strictObject({
   name: text.pipe(z.string().min(3, "Escribe al menos tres caracteres.").max(180)),
   slug: z
@@ -59,7 +118,13 @@ export const placeCreateSchema = z.strictObject({
   ),
   openingHours: optionalText(200),
   phone: optionalPhone,
+  email: optionalEmail,
   website: optionalWebsite,
+  schedule: scheduleSchema,
+  socialLinks: socialLinksSchema,
+  accessibility: accessibilitySchema.optional(),
+  services: servicesSchema.optional(),
+  galleryMediaIds: galleryMediaIdsSchema.optional(),
   cityId: z.string().cuid(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
@@ -90,6 +155,8 @@ export const placeQuerySchema = paginationSchema
     category: z.string().max(100).optional(),
     city: z.string().max(80).optional(),
     cityId: z.string().cuid().optional(),
+    accessibility: z.string().max(120).optional(),
+    services: z.string().max(120).optional(),
     lat: z
       .union([z.number(), z.string().trim().min(1)])
       .pipe(z.coerce.number<string | number>().min(-90).max(90))

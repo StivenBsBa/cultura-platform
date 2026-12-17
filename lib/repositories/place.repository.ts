@@ -9,6 +9,10 @@ const include = {
   author: { select: { id: true, name: true } },
   city: { include: { region: { include: { country: true } } } },
   categories: { include: { category: true } },
+  gallery: {
+    orderBy: { position: "asc" as const },
+    include: { media: { select: { id: true, url: true, alt: true } } },
+  },
 };
 export const placeRepository = {
   async coordinates(id: string) {
@@ -42,6 +46,20 @@ export const placeRepository = {
       filters.push(
         Prisma.sql`EXISTS (SELECT 1 FROM "PlaceCategory" pc JOIN "Category" cat ON pc."categoryId"=cat.id WHERE pc."placeId"=p.id AND cat.slug=${query.category})`,
       );
+    if (query.accessibility) {
+      const items = query.accessibility
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (items.length > 0) filters.push(Prisma.sql`p.accessibility @> ${items}::text[]`);
+    }
+    if (query.services) {
+      const items = query.services
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (items.length > 0) filters.push(Prisma.sql`p.services @> ${items}::text[]`);
+    }
     if (query.search) {
       const tokens = tokenizeSearchQuery(query.search);
       const haystack = Prisma.sql`translate(lower(concat_ws(' ',p.name,p.summary,p.address,c.name,r.name,

@@ -52,6 +52,8 @@ export const occurrenceSchema = z
           return false;
         }
       }, "Zona horaria inválida."),
+    isRescheduled: z.boolean().optional(),
+    rescheduleNote: optionalText(200),
   })
   .refine(({ startsAt, endsAt }) => endsAt > startsAt, "endsAt must be after startsAt");
 const categoryIdsSchema = z
@@ -59,7 +61,7 @@ const categoryIdsSchema = z
   .max(8)
   .refine((ids) => new Set(ids).size === ids.length, "Categorías repetidas.");
 const contentSchema = z.record(z.string(), z.unknown()).optional().nullable();
-export const eventCreateSchema = z.strictObject({
+const eventBaseSchema = z.strictObject({
   name: z
     .string()
     .trim()
@@ -79,8 +81,13 @@ export const eventCreateSchema = z.strictObject({
   capacity: z.coerce.number().int().positive().max(2147483647).nullable().optional(),
   modality: z.nativeEnum(EventModality).optional(),
   registrationUrl: optionalHttpUrl,
+  virtualUrl: optionalHttpUrl,
+  virtualUrlPrivate: z.boolean().optional(),
   audience: optionalText(120),
-  placeId: z.string().cuid(),
+  placeId: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().cuid().nullable().optional(),
+  ),
   categoryIds: categoryIdsSchema.default([]),
   occurrences: z
     .array(occurrenceSchema)
@@ -96,7 +103,20 @@ export const eventCreateSchema = z.strictObject({
     }, "No repitas fechas ni identificadores."),
   status: z.nativeEnum(ContentStatus).optional(),
 });
-export const eventUpdateSchema = eventCreateSchema.partial().extend({
+export const eventCreateSchema = eventBaseSchema.superRefine((data, ctx) => {
+  const modality = data.modality ?? EventModality.IN_PERSON;
+  if (modality !== EventModality.VIRTUAL && !data.placeId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["placeId"],
+      message:
+        modality === EventModality.HYBRID
+          ? "Un evento híbrido requiere seleccionar un lugar físico."
+          : "Un evento presencial requiere seleccionar un lugar físico.",
+    });
+  }
+});
+export const eventUpdateSchema = eventBaseSchema.partial().extend({
   status: z.nativeEnum(ContentStatus).optional(),
   categoryIds: categoryIdsSchema.optional(),
 });
@@ -120,6 +140,7 @@ export const eventQuerySchema = paginationSchema
       .optional(),
     period: z.enum(["upcoming", "all", "past", "today", "weekend", "next_7_days"]).optional(),
     date: z.iso.date().optional(),
+    modality: z.nativeEnum(EventModality).optional(),
     free: z
       .enum(["true", "false"])
       .transform((value) => value === "true")

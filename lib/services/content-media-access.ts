@@ -29,6 +29,20 @@ export async function assertCoverAccess(actor: Actor, mediaId?: string | null) {
     throw new Error("FORBIDDEN");
 }
 
+export async function assertGalleryAccess(actor: Actor, mediaIds?: string[]) {
+  if (!mediaIds?.length) return;
+  const unique = [...new Set(mediaIds)];
+  const media = await mediaRepository.findManyByIds(unique);
+  if (
+    media.length !== unique.length ||
+    media.some(
+      (asset) =>
+        asset.deletionState !== "ACTIVE" || (asset.ownerId !== actor.id && !canManageUsers(actor)),
+    )
+  )
+    throw new Error("INVALID_MEDIA_REFERENCE");
+}
+
 export async function assertCategoryScope(
   categoryIds: string[] | undefined,
   scope: "EVENT" | "PLACE",

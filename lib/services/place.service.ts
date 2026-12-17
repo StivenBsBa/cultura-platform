@@ -7,6 +7,7 @@ import {
   assertCategoryScope,
   assertContentMediaAccess,
   assertCoverAccess,
+  assertGalleryAccess,
 } from "@/lib/services/content-media-access";
 import { slugify } from "@/lib/utils/slug";
 import type { z } from "zod";
@@ -45,6 +46,7 @@ export const placeService = {
   async create(actor: Actor, input: PlaceCreate) {
     if (!canCreateContent(actor)) throw new Error("FORBIDDEN");
     await assertCoverAccess(actor, input.coverMediaId);
+    await assertGalleryAccess(actor, input.galleryMediaIds);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "PLACE");
     const initialStatus = input.status ?? ContentStatus.DRAFT;
@@ -64,7 +66,36 @@ export const placeService = {
         address: input.address,
         ...(input.openingHours !== undefined ? { openingHours: input.openingHours } : {}),
         ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.email !== undefined ? { email: input.email } : {}),
         ...(input.website !== undefined ? { website: input.website } : {}),
+        ...(input.schedule !== undefined
+          ? {
+              schedule:
+                input.schedule === null
+                  ? Prisma.JsonNull
+                  : (input.schedule as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(input.socialLinks !== undefined
+          ? {
+              socialLinks:
+                input.socialLinks === null
+                  ? Prisma.JsonNull
+                  : (input.socialLinks as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(input.accessibility !== undefined ? { accessibility: input.accessibility } : {}),
+        ...(input.services !== undefined ? { services: input.services } : {}),
+        ...(input.galleryMediaIds?.length
+          ? {
+              gallery: {
+                create: input.galleryMediaIds.map((mediaId, position) => ({
+                  media: { connect: { id: mediaId } },
+                  position,
+                })),
+              },
+            }
+          : {}),
         author: { connect: { id: actor.id } },
         city: { connect: { id: input.cityId } },
         categories: {
@@ -83,13 +114,34 @@ export const placeService = {
     if (!place) throw new Error("NOT_FOUND");
     const { fields, transition } = publicationChange(actor, place, input.status, version);
     await assertCoverAccess(actor, input.coverMediaId);
+    await assertGalleryAccess(actor, input.galleryMediaIds);
     await assertContentMediaAccess(actor, input.content);
     await assertCategoryScope(input.categoryIds, "PLACE");
 
-    const { lat, lng, categoryIds, cityId, coverMediaId, content, ...rest } = input;
+    const {
+      lat,
+      lng,
+      categoryIds,
+      cityId,
+      coverMediaId,
+      content,
+      schedule,
+      socialLinks,
+      galleryMediaIds,
+      ...rest
+    } = input;
     const data: Prisma.PlaceUpdateInput = {
       ...rest,
       ...fields,
+      ...(schedule !== undefined
+        ? { schedule: schedule === null ? Prisma.JsonNull : (schedule as Prisma.InputJsonValue) }
+        : {}),
+      ...(socialLinks !== undefined
+        ? {
+            socialLinks:
+              socialLinks === null ? Prisma.JsonNull : (socialLinks as Prisma.InputJsonValue),
+          }
+        : {}),
       ...(content !== undefined
         ? {
             content:
@@ -102,6 +154,17 @@ export const placeService = {
       ...(coverMediaId !== undefined
         ? {
             coverMedia: coverMediaId ? { connect: { id: coverMediaId } } : { disconnect: true },
+          }
+        : {}),
+      ...(galleryMediaIds !== undefined
+        ? {
+            gallery: {
+              deleteMany: {},
+              create: galleryMediaIds.map((mediaId, position) => ({
+                media: { connect: { id: mediaId } },
+                position,
+              })),
+            },
           }
         : {}),
       ...(categoryIds !== undefined

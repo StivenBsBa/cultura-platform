@@ -54,6 +54,7 @@ export const eventRepository = {
       terms.push(
         Prisma.sql`EXISTS(SELECT 1 FROM "EventCategory" ec JOIN "Category" cat ON cat.id=ec."categoryId" WHERE ec."eventId"=e.id AND cat.slug=${query.category})`,
       );
+    if (query.modality) terms.push(Prisma.sql`e.modality=${query.modality}::"EventModality"`);
     if (query.free) terms.push(Prisma.sql`e.price=0`);
     if (query.minPrice !== undefined) terms.push(Prisma.sql`e.price>=${query.minPrice}`);
     if (query.maxPrice !== undefined) terms.push(Prisma.sql`e.price<=${query.maxPrice}`);

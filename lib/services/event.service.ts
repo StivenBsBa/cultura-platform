@@ -20,23 +20,31 @@ import type {
 type EventCreate = z.infer<typeof eventCreateSchema>;
 type EventUpdate = z.infer<typeof eventUpdateSchema>;
 type EventQuery = z.infer<typeof eventQuerySchema>;
-// La publicación del evento no concede acceso a un lugar retirado del catálogo.
+// La publicación del evento no concede acceso a un lugar retirado del catálogo
+// ni expone enlaces privados de transmisión a visitantes anónimos.
 function publicEvent(
   event: NonNullable<Awaited<ReturnType<typeof eventRepository.findPublishedById>>>,
+  authenticated = false,
 ) {
-  return event.place.status === ContentStatus.PUBLISHED
-    ? event
-    : { ...event, place: undefined, placeId: undefined };
+  const sanitized =
+    event.virtualUrlPrivate && !authenticated ? { ...event, virtualUrl: null } : event;
+  if (!sanitized.place) return sanitized;
+  return sanitized.place.status === ContentStatus.PUBLISHED
+    ? sanitized
+    : { ...sanitized, place: undefined, placeId: undefined };
 }
 export const eventService = {
-  async list(query: EventQuery) {
+  async list(query: EventQuery, authenticated = false) {
     const now = new Date();
     const result = await eventRepository.page(query, eventWindow(query, now), {
       status: ContentStatus.PUBLISHED,
     });
     return {
       ...result,
-      data: result.data.map((item) => ({ ...publicEvent(item), sessionId: item.sessionId })),
+      data: result.data.map((item) => ({
+        ...publicEvent(item, authenticated),
+        sessionId: item.sessionId,
+      })),
     };
   },
   managed(actor: Actor, query: EventQuery, status?: ContentStatus) {
@@ -48,13 +56,13 @@ export const eventService = {
   },
   findById: (id: string) => eventRepository.findById(id),
   findBySlug: (slug: string) => eventRepository.findBySlug(slug),
-  async findPublicById(id: string) {
+  async findPublicById(id: string, authenticated = false) {
     const event = await eventRepository.findPublishedById(id);
-    return event ? publicEvent(event) : null;
+    return event ? publicEvent(event, authenticated) : null;
   },
-  async findPublicBySlug(slug: string) {
+  async findPublicBySlug(slug: string, authenticated = false) {
     const event = await eventRepository.findPublishedBySlug(slug);
-    return event ? publicEvent(event) : null;
+    return event ? publicEvent(event, authenticated) : null;
   },
   async create(actor: Actor, input: EventCreate) {
     if (!canCreateContent(actor)) throw new Error("FORBIDDEN");
@@ -80,9 +88,15 @@ export const eventService = {
       capacity: input.capacity,
       ...(input.modality !== undefined ? { modality: input.modality } : {}),
       ...(input.registrationUrl !== undefined ? { registrationUrl: input.registrationUrl } : {}),
+      ...(input.virtualUrl !== undefined ? { virtualUrl: input.virtualUrl } : {}),
+      ...(input.virtualUrlPrivate !== undefined
+        ? { virtualUrlPrivate: input.virtualUrlPrivate }
+        : {}),
       ...(input.audience !== undefined ? { audience: input.audience } : {}),
       author: { connect: { id: actor.id } },
-      place: { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } },
+      ...(input.placeId
+        ? { place: { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } } }
+        : {}),
       categories: {
         create: input.categoryIds.map((categoryId) => ({
           category: { connect: { id: categoryId } },
@@ -121,9 +135,17 @@ export const eventService = {
       ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
       ...(input.modality !== undefined ? { modality: input.modality } : {}),
       ...(input.registrationUrl !== undefined ? { registrationUrl: input.registrationUrl } : {}),
+      ...(input.virtualUrl !== undefined ? { virtualUrl: input.virtualUrl } : {}),
+      ...(input.virtualUrlPrivate !== undefined
+        ? { virtualUrlPrivate: input.virtualUrlPrivate }
+        : {}),
       ...(input.audience !== undefined ? { audience: input.audience } : {}),
       ...(input.placeId !== undefined && input.placeId !== event.placeId
-        ? { place: { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } } }
+        ? {
+            place: input.placeId
+              ? { connect: { id: input.placeId, status: ContentStatus.PUBLISHED } }
+              : { disconnect: true },
+          }
         : {}),
       ...fields,
       ...(input.coverMediaId !== undefined

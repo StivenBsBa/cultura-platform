@@ -26,8 +26,12 @@ type Row = Omit<LibraryItem, "createdAt"> & { createdAt: Date };
 // One reference per publication and placement, even when a Tiptap node is repeated.
 function references(table: "Event" | "Place") {
   const source = table === "Event" ? Prisma.sql`"Event"` : Prisma.sql`"Place"`;
+  const gallery =
+    table === "Place"
+      ? Prisma.sql` UNION ALL SELECT "placeId" AS id, "mediaId" AS asset, 'body' AS kind FROM "PlaceGalleryMedia"`
+      : Prisma.empty;
   return Prisma.sql`SELECT id,"coverMediaId" AS asset,'cover' AS kind FROM ${source} WHERE "coverMediaId" IS NOT NULL
- UNION ALL SELECT DISTINCT id, jsonb_path_query(content,'$.** ? (@.type == "image").attrs.mediaId', '{}',true) #>> '{}' AS asset,'body' AS kind FROM ${source} WHERE content IS NOT NULL`;
+ UNION ALL SELECT DISTINCT id, jsonb_path_query(content,'$.** ? (@.type == "image").attrs.mediaId', '{}',true) #>> '{}' AS asset,'body' AS kind FROM ${source} WHERE content IS NOT NULL${gallery}`;
 }
 export async function listLibrary(actor: Actor, query: LibraryQuery) {
   const clauses = [Prisma.sql`true`];

@@ -28,14 +28,21 @@ export const mediaRepository = {
     }),
   async isPubliclyReferenced(mediaId: string) {
     const refs = await prisma.$queryRaw<Array<{ allowed: boolean }>>`
-      SELECT EXISTS (
-        SELECT 1 FROM (
-          SELECT "coverMediaId",content,status,"withdrawnByAdmin" FROM "Event"
-          UNION ALL SELECT "coverMediaId",content,status,"withdrawnByAdmin" FROM "Place"
-        ) r
-        WHERE (r."coverMediaId"=${mediaId} OR jsonb_path_exists(r.content,
-          '$.** ? (@.type == "image" && @.attrs.mediaId == $id)',jsonb_build_object('id',${mediaId}::text)))
-        AND r.status='PUBLISHED' AND NOT r."withdrawnByAdmin"
+      SELECT (
+        EXISTS (
+          SELECT 1 FROM (
+            SELECT "coverMediaId",content,status,"withdrawnByAdmin" FROM "Event"
+            UNION ALL SELECT "coverMediaId",content,status,"withdrawnByAdmin" FROM "Place"
+          ) r
+          WHERE (r."coverMediaId"=${mediaId} OR jsonb_path_exists(r.content,
+            '$.** ? (@.type == "image" && @.attrs.mediaId == $id)',jsonb_build_object('id',${mediaId}::text)))
+          AND r.status='PUBLISHED' AND NOT r."withdrawnByAdmin"
+        )
+        OR EXISTS (
+          SELECT 1 FROM "PlaceGalleryMedia" pg
+          JOIN "Place" p ON p.id = pg."placeId"
+          WHERE pg."mediaId"=${mediaId} AND p.status='PUBLISHED' AND NOT p."withdrawnByAdmin"
+        )
       ) AS allowed`;
     return Boolean(refs[0]?.allowed);
   },
@@ -93,26 +100,29 @@ export const mediaRepository = {
       knownUrl ??
       (await db.mediaAsset.findUnique({ where: { id }, select: { url: true } }))?.url ??
       null;
-    const [eventCovers, placeCovers, eventContent, placeContent, avatars] = await Promise.all([
-      db.event.count({ where: { coverMediaId: id } }),
-      db.place.count({ where: { coverMediaId: id } }),
-      db.$queryRaw<[{ count: bigint }]>`
+    const [eventCovers, placeCovers, placeGalleries, eventContent, placeContent, avatars] =
+      await Promise.all([
+        db.event.count({ where: { coverMediaId: id } }),
+        db.place.count({ where: { coverMediaId: id } }),
+        db.placeGalleryMedia.count({ where: { mediaId: id } }),
+        db.$queryRaw<[{ count: bigint }]>`
         SELECT COUNT(*)::bigint AS count FROM "Event"
         WHERE jsonb_path_exists(content,
           '$.** ? (@.type == "image" && @.attrs.mediaId == $id)',
           jsonb_build_object('id', ${id}::text))
       `,
-      db.$queryRaw<[{ count: bigint }]>`
+        db.$queryRaw<[{ count: bigint }]>`
         SELECT COUNT(*)::bigint AS count FROM "Place"
         WHERE jsonb_path_exists(content,
           '$.** ? (@.type == "image" && @.attrs.mediaId == $id)',
           jsonb_build_object('id', ${id}::text))
       `,
-      mediaUrl ? db.user.count({ where: { image: mediaUrl } }) : Promise.resolve(0),
-    ]);
+        mediaUrl ? db.user.count({ where: { image: mediaUrl } }) : Promise.resolve(0),
+      ]);
     return {
       eventCovers,
       placeCovers,
+      placeGalleries,
       eventContent: Number(eventContent[0]?.count ?? 0),
       placeContent: Number(placeContent[0]?.count ?? 0),
       avatars,
