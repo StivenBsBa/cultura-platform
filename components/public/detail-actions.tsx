@@ -132,7 +132,7 @@ export function DetailActions({
             href={
               disabled
                 ? undefined
-                : `https://www.openstreetmap.org/directions?to=${point.latitude},${point.longitude}`
+                : `https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}`
             }
             target="_blank"
             rel="noopener noreferrer"

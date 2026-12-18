@@ -33,7 +33,7 @@ services:
       GEOAPIFY_BASE_URL: ${GEOAPIFY_BASE_URL:-https://api.geoapify.com}
 
     ports:
-      - "127.0.0.1:3000:3000"
+      - "${APP_BIND_HOST:-127.0.0.1}:3000:3000"
 
     networks:
       - public
